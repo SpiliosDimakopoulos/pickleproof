@@ -118,7 +118,8 @@ def report(result: dict, known: set, show_all: bool) -> list:
         f"{len(rows['not checked'])} not checked."
     )
     print(
-        f"{_count(result['modules'], 'module')} imported, {len(failed)} failed. {result['seconds']} s."
+        f"{_count(result['modules'], 'module')} imported from {result['path']}, "
+        f"{len(failed)} failed. {result['seconds']} s."
     )
     if result["error"]:
         print(f"Incomplete: {result['error']}")

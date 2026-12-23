@@ -2,7 +2,8 @@
 
 Does poolproof say the same as a real process pool? `run.py` takes the exception classes of 51
 packages, raises each one in a `ProcessPoolExecutor` worker and compares what arrives with what was
-sent. These are the results on Ubuntu with Python 3.12 (2247 classes, listed in `results.tsv`):
+sent. "Equal" means the same class, message, `args` and attributes; attributes that are neither plain
+values nor containers only need the same type. These are the results on Ubuntu with Python 3.12 (2247 classes, listed in `results.tsv`):
 
 | poolproof | arrives equal | arrives changed | another exception arrives | breaks the pool | could not be created |
 |---|---:|---:|---:|---:|---:|
@@ -38,10 +39,12 @@ class whose `__init__` is used.
 | inherited | 28 | 528 | 272 |
 | no warning | 52 | 973 | 52 |
 
-Of the 200 that are flagged and arrive equal, 95 have optional arguments, which pickle leaves out of
-the call before it restores the attributes. 43 define `__reduce__`, themselves or in a base class,
-and 51 never call the `__init__` of their base, so Python has kept all the arguments. B042 also warns
-about `copy`, and it runs on code that cannot be imported, so the two are useful together.
+Of the 200 that are flagged and arrive equal, 43 define `__reduce__`, themselves or in a base class.
+In 72 of the others no `__init__` calls the one of `Exception`, so Python has kept all the
+arguments. 84 have optional arguments, which pickle leaves out of the call before it restores the
+attributes. The last one, `groq.APITimeoutError`, takes a single argument and gets the message in its
+place. B042 also warns about `copy`, and it runs on code that cannot be imported, so the two are
+useful together.
 
 ## Running it
 

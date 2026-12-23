@@ -37,6 +37,30 @@ def test_reduce_that_edits_the_exception():
     assert check(badpkg.DropsConnection("v", object())).changes == ["attribute connection"]
 
 
+class Reduced(Exception):
+    def __init__(self, *args, to):
+        super().__init__(*args)
+        self.to = to
+
+    def __str__(self):
+        return "always the same"
+
+    def __reduce__(self):
+        return self.to
+
+
+def rebuild_without_args(to):
+    return Reduced(to=to)
+
+
+def test_lost_args_and_a_wrong_type():
+    exc = Reduced("code", to=None)
+    exc.to = (rebuild_without_args, (None,), {"to": None})
+    assert "attribute args" in check(exc).changes
+    # The executor sets __cause__ on whatever arrives, and a string refuses it.
+    assert check(Reduced("code", to=(str, ("oops",)))).outcome == CRASH
+
+
 def test_cause_and_traceback_are_not_data():
     try:
         try:

@@ -72,7 +72,7 @@ def describe(exc):
     for klass in type(exc).__mro__:
         for name, member in vars(klass).items():
             slot = type(member).__name__ in ("member_descriptor", "getset_descriptor")
-            if slot and not name.startswith("__") and name not in ("args", "characters_written"):
+            if slot and not name.startswith("__") and name != "characters_written":
                 try:
                     fields.setdefault(name, getattr(exc, name))
                 except Exception:

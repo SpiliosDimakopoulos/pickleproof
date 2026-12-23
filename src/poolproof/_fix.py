@@ -19,7 +19,7 @@ IMMUTABLE_SNIPPET = """\
 class {name}(...):
     def __setattr__(self, name, value):
         if name in ("__traceback__", "__cause__", "__context__", "__suppress_context__"):
-            return super().__setattr__(name, value)  # Python sets these itself
+            return BaseException.__setattr__(self, name, value)  # Python sets these
         ...  # refuse the rest, as before"""
 _PYTHON_SETS = ("__traceback__", "__cause__", "__context__", "__suppress_context__")
 

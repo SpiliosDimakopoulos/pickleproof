@@ -34,7 +34,7 @@ This is groq 1.7.0, shortened:
 ```
 $ poolproof groq
 groq: 16 exception classes. 2 fine, 14 crash, 0 cannot be sent, 0 changed, 0 not checked.
-94 modules imported, 0 failed. 11.2 s.
+94 modules imported from .venv/lib/python3.12/site-packages/groq, 0 failed. 11.2 s.
 
 Crash: ProcessPoolExecutor breaks and multiprocessing.Pool may hang
   groq.APIStatusError
@@ -68,10 +68,13 @@ already has some, save them first and only new ones will count:
 
 ## Checking the errors in your tests
 
-poolproof is also a pytest plugin. Once installed, it checks the exceptions your tests catch with
-`pytest.raises` or `assertRaises` and lists the bad ones after the run. This happens
-after each test and runs the constructor of the exception once more. By default the plugin only
-reports. To make the run fail:
+poolproof is also a pytest plugin. It is off until you ask for it:
+
+    pytest --poolproof=report
+
+It then checks the exceptions your tests catch with `pytest.raises` or `assertRaises` and lists the
+bad ones after the run. The check comes after each test and runs the constructor of the exception
+once more, which a fixture that counts such calls would notice. To make the run fail:
 
 ```ini
 [pytest]
@@ -81,11 +84,10 @@ poolproof_baseline = poolproof.txt
 
 The baseline is optional and is written by `pytest --poolproof-write-baseline=poolproof.txt`.
 Classes that the run did not see keep their line.
-`pytest --poolproof=off` turns the plugin off.
 
 The plugin sees fewer classes than the command, but with real contents. An exception that keeps an
-open connection or a lock is only found this way. Its report does not include the values held by
-the exceptions.
+open connection or a lock is only found this way. Its report names the attributes that
+changed but leaves out their values.
 
 A single exception can be checked with `poolproof.check(exc).ok`.
 
@@ -93,7 +95,8 @@ A single exception can be checked with `poolproof.check(exc).ok`.
 
 The command imports the package, so do not run it on code you do not trust. It leaves out tests,
 examples, benchmarks, vendored code and folders without an `__init__.py`, and does not see classes
-created at run time or in modules that fail to import. Since the arguments are made up, a class can
+created at run time or in modules that fail to import. Those
+modules are listed but do not change the exit code. Since the arguments are made up, a class can
 also fail on real data that poolproof did not think of.
 
 The suggested fix was tried on the listed classes, not on subclasses defined elsewhere. Read it

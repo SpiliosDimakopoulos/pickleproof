@@ -119,6 +119,9 @@ def main() -> None:
     name, skip = options["name"], set(options["skip"])
     say(event="import", module=name)
     try:
+        root = importlib.import_module(name)
+        folders = list(getattr(root, "__path__", None) or [])
+        say(event="found", path=folders[0] if folders else getattr(root, "__file__", None))
         import_all(name, skip, say, time.monotonic() + options["import_budget"])
     except BaseException as err:
         say(event="fatal", why=f"{type(err).__name__}: {err}"[:300])
@@ -144,7 +147,10 @@ def main() -> None:
         if row["outcome"] in ("crash", "unsendable", "changed"):
             failing.append((key, cls, row))
     for key, cls, row in failing:
-        say(event="check", cls=key)
+        if key in options["skip_fix"]:
+            say(event="fix", cls=key, fix_on=None, why="trying one hung or killed the interpreter")
+            continue
+        say(event="try fix", cls=key)
         say(event="fix", cls=key, **find_fix(cls, name, healthy, cache))
     say(event="done")
     out.flush()

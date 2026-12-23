@@ -18,9 +18,9 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 def _spawn(module: str, *args: str, stdin=subprocess.DEVNULL, cwd=None):
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
-    # The child runs in an empty folder; what the caller could import must stay importable.
+    # The child runs in an empty folder. It imports what `python -m` would import here.
     paths = [os.path.abspath(p or ".") for p in sys.path if p != ""]
-    env["PYTHONPATH"] = os.pathsep.join([*paths, os.getcwd()])
+    env["PYTHONPATH"] = os.pathsep.join([os.getcwd(), *paths])
     return subprocess.Popen(
         [sys.executable, "-m", module, *args],
         stdin=stdin,
@@ -84,20 +84,27 @@ def audit(name: str, timeout: float = 240, silence: float = 60) -> dict:
     started = time.monotonic()
     deadline = started + timeout
     skip: list = []
+    skip_fix: list = []
     while True:
         rows, failed, modules, last, done, cut, fatal = {}, {}, 0, None, False, None, None
+        path, fixing = None, False
         left = max(5.0, deadline - time.monotonic())
-        options = {"name": name, "skip": skip, "import_budget": left * 0.6}
+        options = {"name": name, "skip": skip, "skip_fix": skip_fix}
+        options["import_budget"] = left * 0.6
         folder = tempfile.mkdtemp()
         child = _spawn("poolproof._audit", json.dumps(options), cwd=folder)
         for event in _lines(child, silence, deadline):
             kind = event.pop("event")
             if kind == "import":
                 modules, last = modules + 1, event["module"]
+            elif kind == "found":
+                path = event["path"]
             elif kind == "failed":
                 failed[event["module"]] = event["why"]
             elif kind == "check":
                 last = event["cls"]
+            elif kind == "try fix":
+                last, fixing = event["cls"], True
             elif kind == "class":
                 rows[event["cls"]] = event
             elif kind == "fix":
@@ -113,13 +120,13 @@ def audit(name: str, timeout: float = 240, silence: float = 60) -> dict:
         if (
             done
             or fatal
-            or len(skip) >= 5
+            or len(skip) + len(skip_fix) >= 5
             or last is None
             or time.monotonic() >= deadline
             or last == name
         ):
             break
-        skip.append(last)
+        (skip_fix if fixing else skip).append(last)
     if not done and not fatal:
         fatal = (
             f"stopped at {last} after {time.monotonic() - started:.0f} s"
@@ -128,6 +135,7 @@ def audit(name: str, timeout: float = 240, silence: float = 60) -> dict:
         )
     return {
         "package": name,
+        "path": path,
         "modules": modules,
         "failed_imports": failed,
         "import_cut_at": cut,

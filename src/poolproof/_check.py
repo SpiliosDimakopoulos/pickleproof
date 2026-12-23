@@ -16,7 +16,7 @@ UNSENDABLE = "unsendable"  # dumping fails in the worker: a pickling error arriv
 CHANGED = "changed"  # it arrives, but with another message or without some data
 
 _DESCRIPTORS = (types.MemberDescriptorType, types.GetSetDescriptorType)
-_NOT_DATA = {"args", "characters_written"}
+_NOT_DATA = {"characters_written"}
 _MISSING = object()
 
 
@@ -119,6 +119,8 @@ def compare(cls: type, text: str, before: dict, got: object) -> list:
     if text != _text(got):
         changes.append("message")
     after = state(got)
+    if changes:  # a changed message mostly comes from changed args; one mention is enough
+        before, after = ({k: v for k, v in d.items() if k != "args"} for d in (before, after))
     for name in sorted(set(before) | set(after), key=str):
         if not _same(before.get(name, _MISSING), after.get(name, _MISSING)):
             changes.append(f"attribute {name}")
@@ -132,7 +134,9 @@ def check(exc: BaseException) -> Result:
         warnings.simplefilter("ignore")
         if _SETS_TRACEBACK:
             try:  # an immutable exception, such as a frozen dataclass, kills the worker here
-                exc.__traceback__ = exc.__traceback__
+                traceback = exc.__traceback__
+                exc.__traceback__ = None
+                BaseException.__setattr__(exc, "__traceback__", traceback)
             except Exception as err:
                 return Result(
                     name,
@@ -150,8 +154,7 @@ def check(exc: BaseException) -> Result:
             return Result(name, UNSENDABLE, type(err).__name__, _text(err))
         try:
             got = pickle.loads(data)
-            if isinstance(got, BaseException):
-                got.__cause__ = Exception()  # the executor sets the remote traceback here
+            got.__cause__ = Exception()  # the executor sets the remote traceback here
         except KeyboardInterrupt:
             raise
         except BaseException as err:

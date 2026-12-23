@@ -66,7 +66,17 @@ def test_a_hanging_and_a_dying_module_do_not_stop_the_audit():
     result = _run.audit("hangpkg", silence=6)
     assert result["error"] is None
     assert set(result["failed_imports"]) == {"hangpkg.a_sleeps", "hangpkg.b_dies"}
-    assert {row["cls"] for row in result["classes"]} == {"hangpkg.Seen", "hangpkg.c_later.Later"}
+    rows = {row["cls"].rpartition(".")[2]: row for row in result["classes"]}
+    assert set(rows) == {"Seen", "Later", "HangsWithFix"}
+    assert rows["HangsWithFix"]["outcome"] == "crash"  # the verdict from before the hang
+
+
+def test_the_working_directory_comes_first(tmp_path, monkeypatch):
+    (tmp_path / "badpkg.py").write_text("class New(Exception): pass")
+    monkeypatch.chdir(tmp_path)
+    result = _run.audit("badpkg")
+    assert [row["cls"] for row in result["classes"]] == ["badpkg.New"]
+    assert str(tmp_path) in result["path"]
 
 
 def test_command_and_baseline(tmp_path, capsys):

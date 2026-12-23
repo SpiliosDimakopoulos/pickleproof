@@ -77,6 +77,8 @@ def test_a(f): pass
 @pytest.fixture
 def run(pytester):
     def run(body, *args, runner="runpytest_subprocess"):
+        if not any(arg.startswith("--poolproof") for arg in args):
+            args = ("--poolproof=report", *args)
         pytester.makepyfile(lib=LIB, test_suite=SUITE + "\n" + body)
         return getattr(pytester, runner)(*args)
 
@@ -97,7 +99,7 @@ def test_fail_mode_and_baseline(run, pytester):
     assert run(FORMS["with"], "--poolproof=fail").ret == 1
     assert run(FORMS["with"], "--poolproof-write-baseline=known.txt").ret == 0
     pytester.makeini("[pytest]\npoolproof = fail\npoolproof_baseline = known.txt")
-    result = run(FORMS["with"])
+    result = pytester.runpytest_subprocess()
     assert result.ret == 0
     result.stdout.no_fnmatch_line("*breaks a process pool*")
 
@@ -152,7 +154,24 @@ def test_type_errors_are_quoted_only_when_python_wrote_them():
         assert _safe_text(Result("a", "crash", "TypeError", error)) == ""
 
 
-def test_silent_when_clean_or_off(run):
+def test_an_exception_that_exits_does_not_stop_the_run(run):
+    result = run(
+        "class Exits(lib.Good):\n    def __str__(self): raise SystemExit(3)\n"
+        "Exits.__module__ = 'lib'\n\n"
+        "def test_a():\n    with raises(lib.Good): raise Exits()\n\ndef test_b(): pass"
+    )
+    result.assert_outcomes(passed=2)
+    assert result.ret == 0
+
+
+def test_only_real_mocks_are_ignored():
+    from poolproof.pytest_plugin import _MOCK
+
+    assert _MOCK.search("Can't pickle <class 'unittest.mock.MagicMock'>: it's not the same object")
+    assert not _MOCK.search("cannot pickle 'MockTransport' object")
+
+
+def test_silent_when_clean_or_off(run, pytester):
     clean = run(
         "def test_a():\n    with raises(lib.Good): raise lib.Good('x')\n\ndef test_b():\n    with raises(ValueError): int('x')"
     )
@@ -160,6 +179,7 @@ def test_silent_when_clean_or_off(run):
         "poolproof" not in clean.stdout.str().split("test session starts")[1].split("collected")[1]
     )
     assert "lib.Broken" not in run(FORMS["with"], "--poolproof=off").stdout.str()
+    assert "lib.Broken" not in pytester.runpytest_subprocess().stdout.str()
 
 
 def test_patches_are_undone(run):

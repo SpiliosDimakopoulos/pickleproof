@@ -1,7 +1,8 @@
 """Checks the exceptions that a test suite catches with `pytest.raises` or `assertRaises`.
 
-Findings are listed after the run. With `--poolproof=fail`, or `poolproof = fail` in the ini file,
-an exception of the project that breaks a pool or cannot be sent fails the run.
+Off by default. `--poolproof=report`, or `poolproof = report` in the ini file, lists the findings
+after the run; with `fail` an exception of the project that breaks a pool or cannot be sent also
+fails it.
 """
 
 from __future__ import annotations
@@ -28,13 +29,14 @@ _PYTHON_SAYS = re.compile(
     r"|got an unexpected keyword argument '\w+')"
     r"|cannot pickle '[\w.]+' object"
 )
+_MOCK = re.compile(r"unittest\.mock\.|'(NonCallable)?(Magic|Async)?Mock' object|test\S*<locals>")
 _TEST_FILE = re.compile(
     r"(^|[\\/])(tests?|testing)[\\/]|(^|[\\/])(test_[^\\/]*|[^\\/]*_test|conftest)\.py$"
 )
 
 
 def pytest_addoption(parser):
-    help_text = "check that caught exceptions survive a process pool: report (default), fail or off"
+    help_text = "check that caught exceptions survive a process pool: off (default), report or fail"
     parser.getgroup("poolproof").addoption(
         "--poolproof", choices=("report", "fail", "off"), default=None, help=help_text
     )
@@ -44,7 +46,7 @@ def pytest_addoption(parser):
         default=None,
         help="save today's findings as known",
     )
-    parser.addini("poolproof", help_text, default="report")
+    parser.addini("poolproof", help_text, default="off")
     parser.addini(
         "poolproof_baseline", "file with known findings, relative to the root folder", default=""
     )
@@ -54,6 +56,8 @@ def pytest_configure(config):
     mode = config.getoption("--poolproof") or config.getini("poolproof")
     if mode not in ("report", "fail", "off"):
         raise pytest.UsageError(f"poolproof must be report, fail or off, not {mode!r}")
+    if mode == "off" and config.getoption("--poolproof-write-baseline"):
+        mode = "report"
     if mode != "off":
         config.pluginmanager.register(Watcher(config, mode), "poolproof-watcher")
 
@@ -129,7 +133,7 @@ class Watcher:
         if owner is None:
             return None
         result = check(exc)
-        if result.outcome == UNSENDABLE and re.search(r"[Mm]ock|test\S*<locals>", result.error):
+        if result.outcome == UNSENDABLE and _MOCK.search(result.error):
             return None  # a mock on the exception, not the exception itself
         return {
             "cls": result.cls,
@@ -172,7 +176,7 @@ class Watcher:
             for exc in caught:
                 try:
                     findings.append(self._finding(exc))
-                except Exception:  # must not affect the test
+                except (Exception, SystemExit):  # must not affect the test
                     pass
         if any(findings):
             outcome.get_result().poolproof = [f for f in findings if f]
