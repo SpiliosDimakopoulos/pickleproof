@@ -2,7 +2,8 @@
 
     python benchmark/b042.py results.tsv PACKAGE...
 
-Needs flake8 and flake8-bugbear in the same environment as the packages.
+A class is "flagged" if the warning is on the class and "inherited" if it is on the class whose
+__init__ it uses. Needs flake8 and flake8-bugbear in the same environment as the packages.
 """
 
 import ast
@@ -13,6 +14,8 @@ import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
+
+from run import locate
 
 EXCEPTION_BASE = re.compile(
     r"Exception|Error|Warning|StopIteration|StopAsyncIteration|KeyboardInterrupt|SystemExit"
@@ -69,6 +72,11 @@ def flagged(package):
                 yield module.removesuffix(".__init__"), max(around)[1]
 
 
+def init_owner(name):
+    owner = next(base for base in locate(name).__mro__ if "__init__" in vars(base))
+    return f"{owner.__module__}.{owner.__qualname__}"
+
+
 def main():
     target, packages = sys.argv[1], sys.argv[2:]
     with open(target, encoding="utf-8", newline="") as file:
@@ -86,11 +94,14 @@ def main():
             }
     for row in rows:
         row["B042"] = "flagged" if row["cls"] in hits else ""
+        if not row["B042"] and init_owner(row["cls"]) in hits:
+            row["B042"] = "inherited"
     with open(target, "w", encoding="utf-8", newline="") as file:
         writer = csv.DictWriter(file, list(rows[0]), delimiter="\t", lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
-    print("B042 flagged", dict(Counter(r["real pool"] for r in rows if r["B042"])))
+    for pair, number in sorted(Counter((r["B042"], r["real pool"]) for r in rows).items()):
+        print(f"{pair[0]:12} {pair[1]:10} {number}")
 
 
 if __name__ == "__main__":
