@@ -484,11 +484,11 @@ click.exceptions.BadOptionUsage	crash	breaks	equal	flagged
 click.exceptions.BadParameter	ok	equal		flagged
 click.exceptions.ClickException	ok	equal		
 click.exceptions.Exit	changed	changed		flagged
-click.exceptions.FileError	ok	equal		flagged
+click.exceptions.FileError	changed	changed		flagged
 click.exceptions.MissingParameter	ok	equal		flagged
 click.exceptions.NoArgsIsHelpError	not checked	not built		
-click.exceptions.NoSuchCommand	ok	equal		flagged
-click.exceptions.NoSuchOption	ok	equal		flagged
+click.exceptions.NoSuchCommand	changed	changed		flagged
+click.exceptions.NoSuchOption	changed	changed		flagged
 click.exceptions.UsageError	ok	equal		flagged
 clickhouse_connect.cc_sqlalchemy.alembic.compare.UnsupportedTableChangeError	crash	breaks	equal	
 clickhouse_connect.cc_sqlalchemy.alembic.indexes.IndexComparisonError	crash	breaks	equal	flagged
@@ -632,7 +632,7 @@ dvc.output.OutputIsStageFileError	changed	changed
 dvc.parsing.EntryNotFound	ok	equal		
 dvc.parsing.ResolveError	ok	equal		
 dvc.parsing.context.ContextError	ok	equal		
-dvc.parsing.context.KeyNotInContext	ok	equal		
+dvc.parsing.context.KeyNotInContext	changed	changed		
 dvc.parsing.context.MergeError	crash	breaks	equal	flagged
 dvc.parsing.context.ParamsLoadError	ok	equal		
 dvc.parsing.context.ReservedKeyError	changed	changed		flagged
@@ -936,7 +936,7 @@ jinja2.exceptions.TemplateError	ok	equal
 jinja2.exceptions.TemplateNotFound	ok	equal		flagged
 jinja2.exceptions.TemplateRuntimeError	ok	equal		
 jinja2.exceptions.TemplateSyntaxError	ok	equal		
-jinja2.exceptions.TemplatesNotFound	crash	breaks	equal	
+jinja2.exceptions.TemplatesNotFound	crash	breaks		
 jinja2.exceptions.UndefinedError	ok	equal		
 jinja2.nodes.Impossible	ok	equal		
 jsonschema.cli._CannotLoadFile	ok	equal		
@@ -978,7 +978,7 @@ kombu.exceptions.ContentDisallowed	ok	equal
 kombu.exceptions.DecodeError	ok	equal		
 kombu.exceptions.EncodeError	ok	equal		
 kombu.exceptions.HttpError	ok	equal		
-kombu.exceptions.InconsistencyError	ok	equal		
+kombu.exceptions.InconsistencyError	changed	changed		
 kombu.exceptions.KombuError	ok	equal		
 kombu.exceptions.LimitExceeded	ok	equal		
 kombu.exceptions.MessageStateError	ok	equal		
@@ -1288,7 +1288,7 @@ pydantic.v1.errors.UrlHostError	ok	equal
 pydantic.v1.errors.UrlHostTldError	ok	equal		
 pydantic.v1.errors.UrlPortError	ok	equal		
 pydantic.v1.errors.UrlSchemeError	ok	equal		
-pydantic.v1.errors.UrlSchemePermittedError	ok	equal		flagged
+pydantic.v1.errors.UrlSchemePermittedError	changed	changed		flagged
 pydantic.v1.errors.UrlUserInfoError	ok	equal		
 pydantic.v1.errors.WrongConstantError	not checked	not built		
 pydantic.v1.errors._NumberBoundError	not checked	not built		flagged
@@ -1455,10 +1455,10 @@ typer._click.exceptions.BadArgumentUsage	ok	equal		inherited
 typer._click.exceptions.BadOptionUsage	crash	breaks	equal	flagged
 typer._click.exceptions.BadParameter	ok	equal		flagged
 typer._click.exceptions.ClickException	ok	equal		
-typer._click.exceptions.FileError	ok	equal		flagged
+typer._click.exceptions.FileError	changed	changed		flagged
 typer._click.exceptions.MissingParameter	ok	equal		flagged
 typer._click.exceptions.NoArgsIsHelpError	not checked	not built		
-typer._click.exceptions.NoSuchOption	ok	equal		flagged
+typer._click.exceptions.NoSuchOption	changed	changed		flagged
 typer._click.exceptions.UsageError	ok	equal		flagged
 typer.exceptions.Abort	ok	equal		
 typer.exceptions.Exit	changed	changed		flagged
@@ -1906,7 +1906,7 @@ prefect.exceptions.MissingResult	ok	equal
 prefect.exceptions.NotPausedError	ok	equal		
 prefect.exceptions.ObjectAlreadyExists	crash	breaks	equal	flagged
 prefect.exceptions.ObjectLimitReached	crash	breaks	equal	flagged
-prefect.exceptions.ObjectNotFound	ok	equal		flagged
+prefect.exceptions.ObjectNotFound	changed	changed		flagged
 prefect.exceptions.ObjectUnsupported	crash	breaks	equal	flagged
 prefect.exceptions.ParameterBindError	ok	equal		
 prefect.exceptions.ParameterTypeError	ok	equal		

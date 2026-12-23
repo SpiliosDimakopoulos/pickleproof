@@ -86,8 +86,8 @@ The baseline is optional and is written by `pytest --poolproof-write-baseline=po
 Classes that the run did not see keep their line.
 
 The plugin sees fewer classes than the command, but with real contents. An exception that keeps an
-open connection or a lock is only found this way. Its report names the attributes that
-changed but leaves out their values.
+open connection or a lock is only found this way. Its report names the attributes that changed but
+leaves out their values.
 
 A single exception can be checked with `poolproof.check(exc).ok`.
 
@@ -95,9 +95,9 @@ A single exception can be checked with `poolproof.check(exc).ok`.
 
 The command imports the package, so do not run it on code you do not trust. It leaves out tests,
 examples, benchmarks, vendored code and folders without an `__init__.py`, and does not see classes
-created at run time or in modules that fail to import. Those
-modules are listed but do not change the exit code. Since the arguments are made up, a class can
-also fail on real data that poolproof did not think of.
+created at run time or in modules that fail to import. Those modules are listed but do not change
+the exit code. Since the arguments are made up, a class can also fail on real data that poolproof
+did not think of.
 
 The suggested fix was tried on the listed classes, not on subclasses defined elsewhere. Read it
 before using it.

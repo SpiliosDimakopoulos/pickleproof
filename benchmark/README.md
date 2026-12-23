@@ -2,13 +2,14 @@
 
 Does poolproof say the same as a real process pool? `run.py` takes the exception classes of 51
 packages, raises each one in a `ProcessPoolExecutor` worker and compares what arrives with what was
-sent. "Equal" means the same class, message, `args` and attributes; attributes that are neither plain
-values nor containers only need the same type. These are the results on Ubuntu with Python 3.12 (2247 classes, listed in `results.tsv`):
+sent. "Equal" means the same class, message, `args` and attributes, except that attributes other than
+plain values, lists, tuples and dicts only need the same type. These are the results on Ubuntu with
+Python 3.12 (2247 classes, listed in `results.tsv`):
 
 | poolproof | arrives equal | arrives changed | another exception arrives | breaks the pool | could not be created |
 |---|---:|---:|---:|---:|---:|
-| fine | 1701 | | | | |
-| changed | | 343 | 1 | | |
+| fine | 1692 | | | | |
+| changed | | 352 | 1 | | |
 | cannot be sent | | | 2 | | |
 | crash | | | | 172 | |
 | not checked | | | | 1 | 27 |
@@ -16,7 +17,7 @@ values nor containers only need the same type. These are the results on Ubuntu w
 The two disagreements are `botocore.exceptions.EventStreamError`, which arrives as a `ClientError`,
 and `azure.core.exceptions.ODataV4Error`, which poolproof could not create.
 
-poolproof suggests a fix for 170 of the 172 crashes. With the fix applied, all 170 arrive equal.
+poolproof suggests a fix for 169 of the 172 crashes. With the fix applied, all 169 arrive equal.
 
 ## What this does not show
 
@@ -35,13 +36,13 @@ class whose `__init__` is used.
 
 | | breaks the pool | arrives equal | arrives changed |
 |---|---:|---:|---:|
-| flagged | 93 | 200 | 19 |
+| flagged | 93 | 193 | 26 |
 | inherited | 28 | 528 | 272 |
-| no warning | 52 | 973 | 52 |
+| no warning | 52 | 971 | 54 |
 
-Of the 200 that are flagged and arrive equal, 43 define `__reduce__`, themselves or in a base class.
+Of the 193 that are flagged and arrive equal, 42 define `__reduce__`, themselves or in a base class.
 In 72 of the others no `__init__` calls the one of `Exception`, so Python has kept all the
-arguments. 84 have optional arguments, which pickle leaves out of the call before it restores the
+arguments. 78 have optional arguments, which pickle leaves out of the call before it restores the
 attributes. The last one, `groq.APITimeoutError`, takes a single argument and gets the message in its
 place. B042 also warns about `copy`, and it runs on code that cannot be imported, so the two are
 useful together.
