@@ -1,0 +1,55 @@
+# Benchmark
+
+Does poolproof say the same as a real process pool? `run.py` takes the exception classes of 51
+packages, raises each one in a `ProcessPoolExecutor` worker and compares what arrives with what was
+sent. These are the results on Ubuntu with Python 3.12 (2247 classes, listed in `results.tsv`):
+
+| poolproof | arrives equal | arrives changed | another exception arrives | breaks the pool | could not be created |
+|---|---:|---:|---:|---:|---:|
+| fine | 1701 | | | | |
+| changed | | 343 | 1 | | |
+| cannot be sent | | | 2 | | |
+| crash | | | | 172 | |
+| not checked | | | | 1 | 27 |
+
+The two disagreements are `botocore.exceptions.EventStreamError`, which arrives as a `ClientError`,
+and `azure.core.exceptions.ODataV4Error`, which poolproof could not create.
+
+poolproof suggests a fix for 170 of the 172 crashes. With the fix applied, all 170 arrive equal.
+
+## What this does not show
+
+- `run.py` uses poolproof's code to make up the constructor arguments. A class that only fails with
+  arguments nobody thought of counts as fine on both sides.
+- poolproof was written while looking at the 47 packages in `packages.txt`. The four in
+  `packages-heldout.txt` were kept for the end. All 50 crashes there were right, but 269 psycopg
+  classes were called fine although they arrive changed. That was a bug in poolproof. It is fixed in
+  the version measured here, so psycopg no longer counts as held out.
+
+## B042
+
+flake8-bugbear's B042 looks for the same mistake in the source, without importing anything. Here is
+what version 26.12.21 says about the same classes. "Inherited" means that the warning is on the
+class whose `__init__` is used.
+
+| | breaks the pool | arrives equal | arrives changed |
+|---|---:|---:|---:|
+| flagged | 93 | 200 | 19 |
+| inherited | 28 | 528 | 272 |
+| no warning | 52 | 973 | 52 |
+
+Of the 200 that are flagged and arrive equal, 95 have optional arguments, which pickle leaves out of
+the call before it restores the attributes. 43 define `__reduce__`, themselves or in a base class,
+and 51 never call the `__init__` of their base, so Python has kept all the arguments. B042 also warns
+about `copy`, and it runs on code that cannot be imported, so the two are useful together.
+
+## Running it
+
+Use a new environment with Python 3.12, from the root of the repository:
+
+    pip install --no-deps -r benchmark/requirements.txt
+    pip install --no-deps .
+    python benchmark/run.py results.tsv $(cat benchmark/packages.txt benchmark/packages-heldout.txt)
+    python benchmark/b042.py results.tsv $(cat benchmark/packages.txt benchmark/packages-heldout.txt)
+
+It takes a few minutes on a GitHub runner, which is what the `benchmark` workflow does.

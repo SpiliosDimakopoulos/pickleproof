@@ -1,0 +1,2248 @@
+cls	outcome	real pool	with fix	B042
+asyncpg.cluster.ClusterError	ok	equal		
+asyncpg.connect_utils._NextHostSignal	ok	equal		
+asyncpg.connect_utils._RetryConnectSignal	ok	equal		
+asyncpg.exceptions.ActiveSQLTransactionError	ok	equal		
+asyncpg.exceptions.AdminShutdownError	ok	equal		
+asyncpg.exceptions.AmbiguousAliasError	ok	equal		
+asyncpg.exceptions.AmbiguousColumnError	ok	equal		
+asyncpg.exceptions.AmbiguousFunctionError	ok	equal		
+asyncpg.exceptions.AmbiguousParameterError	ok	equal		
+asyncpg.exceptions.ArraySubscriptError	ok	equal		
+asyncpg.exceptions.AssertError	ok	equal		
+asyncpg.exceptions.BadCopyFileFormatError	ok	equal		
+asyncpg.exceptions.BranchTransactionAlreadyActiveError	ok	equal		
+asyncpg.exceptions.CannotCoerceError	ok	equal		
+asyncpg.exceptions.CannotConnectNowError	ok	equal		
+asyncpg.exceptions.CantChangeRuntimeParamError	ok	equal		
+asyncpg.exceptions.CardinalityViolationError	ok	equal		
+asyncpg.exceptions.CaseNotFoundError	ok	equal		
+asyncpg.exceptions.CharacterNotInRepertoireError	ok	equal		
+asyncpg.exceptions.CheckViolationError	ok	equal		
+asyncpg.exceptions.ClientCannotConnectError	ok	equal		
+asyncpg.exceptions.CollationMismatchError	ok	equal		
+asyncpg.exceptions.ConfigFileError	ok	equal		
+asyncpg.exceptions.ConfigurationLimitExceededError	ok	equal		
+asyncpg.exceptions.ConnectionDoesNotExistError	ok	equal		
+asyncpg.exceptions.ConnectionFailureError	ok	equal		
+asyncpg.exceptions.ConnectionRejectionError	ok	equal		
+asyncpg.exceptions.ContainingSQLNotPermittedError	ok	equal		
+asyncpg.exceptions.CrashShutdownError	ok	equal		
+asyncpg.exceptions.DataCorruptedError	ok	equal		
+asyncpg.exceptions.DataError	ok	equal		
+asyncpg.exceptions.DatabaseDroppedError	ok	equal		
+asyncpg.exceptions.DatatypeMismatchError	ok	equal		
+asyncpg.exceptions.DatetimeFieldOverflowError	ok	equal		
+asyncpg.exceptions.DeadlockDetectedError	ok	equal		
+asyncpg.exceptions.DependentObjectsStillExistError	ok	equal		
+asyncpg.exceptions.DependentPrivilegeDescriptorsStillExistError	ok	equal		
+asyncpg.exceptions.DeprecatedFeature	crash	breaks	equal	
+asyncpg.exceptions.DiagnosticsError	ok	equal		
+asyncpg.exceptions.DiskFullError	ok	equal		
+asyncpg.exceptions.DivisionByZeroError	ok	equal		
+asyncpg.exceptions.DuplicateAliasError	ok	equal		
+asyncpg.exceptions.DuplicateColumnError	ok	equal		
+asyncpg.exceptions.DuplicateCursorError	ok	equal		
+asyncpg.exceptions.DuplicateDatabaseError	ok	equal		
+asyncpg.exceptions.DuplicateFileError	ok	equal		
+asyncpg.exceptions.DuplicateFunctionError	ok	equal		
+asyncpg.exceptions.DuplicateJsonObjectKeyValueError	ok	equal		
+asyncpg.exceptions.DuplicateObjectError	ok	equal		
+asyncpg.exceptions.DuplicatePreparedStatementError	ok	equal		
+asyncpg.exceptions.DuplicateSchemaError	ok	equal		
+asyncpg.exceptions.DuplicateTableError	ok	equal		
+asyncpg.exceptions.DynamicResultSetsReturned	crash	breaks	equal	
+asyncpg.exceptions.ErrorInAssignmentError	ok	equal		
+asyncpg.exceptions.EscapeCharacterConflictError	ok	equal		
+asyncpg.exceptions.EventTriggerProtocolViolatedError	ok	equal		
+asyncpg.exceptions.ExclusionViolationError	ok	equal		
+asyncpg.exceptions.ExternalRoutineError	ok	equal		
+asyncpg.exceptions.ExternalRoutineInvocationError	ok	equal		
+asyncpg.exceptions.FDWColumnNameNotFoundError	ok	equal		
+asyncpg.exceptions.FDWDynamicParameterValueNeededError	ok	equal		
+asyncpg.exceptions.FDWError	ok	equal		
+asyncpg.exceptions.FDWFunctionSequenceError	ok	equal		
+asyncpg.exceptions.FDWInconsistentDescriptorInformationError	ok	equal		
+asyncpg.exceptions.FDWInvalidAttributeValueError	ok	equal		
+asyncpg.exceptions.FDWInvalidColumnNameError	ok	equal		
+asyncpg.exceptions.FDWInvalidColumnNumberError	ok	equal		
+asyncpg.exceptions.FDWInvalidDataTypeDescriptorsError	ok	equal		
+asyncpg.exceptions.FDWInvalidDataTypeError	ok	equal		
+asyncpg.exceptions.FDWInvalidDescriptorFieldIdentifierError	ok	equal		
+asyncpg.exceptions.FDWInvalidHandleError	ok	equal		
+asyncpg.exceptions.FDWInvalidOptionIndexError	ok	equal		
+asyncpg.exceptions.FDWInvalidOptionNameError	ok	equal		
+asyncpg.exceptions.FDWInvalidStringFormatError	ok	equal		
+asyncpg.exceptions.FDWInvalidStringLengthOrBufferLengthError	ok	equal		
+asyncpg.exceptions.FDWInvalidUseOfNullPointerError	ok	equal		
+asyncpg.exceptions.FDWNoSchemasError	ok	equal		
+asyncpg.exceptions.FDWOptionNameNotFoundError	ok	equal		
+asyncpg.exceptions.FDWOutOfMemoryError	ok	equal		
+asyncpg.exceptions.FDWReplyHandleError	ok	equal		
+asyncpg.exceptions.FDWSchemaNotFoundError	ok	equal		
+asyncpg.exceptions.FDWTableNotFoundError	ok	equal		
+asyncpg.exceptions.FDWTooManyHandlesError	ok	equal		
+asyncpg.exceptions.FDWUnableToCreateExecutionError	ok	equal		
+asyncpg.exceptions.FDWUnableToCreateReplyError	ok	equal		
+asyncpg.exceptions.FDWUnableToEstablishConnectionError	ok	equal		
+asyncpg.exceptions.FeatureNotSupportedError	ok	equal		
+asyncpg.exceptions.FileNameTooLongError	ok	equal		
+asyncpg.exceptions.ForeignKeyViolationError	ok	equal		
+asyncpg.exceptions.FunctionExecutedNoReturnStatementError	ok	equal		
+asyncpg.exceptions.GeneratedAlwaysError	ok	equal		
+asyncpg.exceptions.GroupingError	ok	equal		
+asyncpg.exceptions.HeldCursorRequiresSameIsolationLevelError	ok	equal		
+asyncpg.exceptions.IdleInTransactionSessionTimeoutError	ok	equal		
+asyncpg.exceptions.IdleSessionTimeoutError	ok	equal		
+asyncpg.exceptions.ImplicitZeroBitPadding	crash	breaks	equal	
+asyncpg.exceptions.InFailedSQLTransactionError	ok	equal		
+asyncpg.exceptions.InappropriateAccessModeForBranchTransactionError	ok	equal		
+asyncpg.exceptions.InappropriateIsolationLevelForBranchTransactionError	ok	equal		
+asyncpg.exceptions.IndeterminateCollationError	ok	equal		
+asyncpg.exceptions.IndeterminateDatatypeError	ok	equal		
+asyncpg.exceptions.IndexCorruptedError	ok	equal		
+asyncpg.exceptions.IndicatorOverflowError	ok	equal		
+asyncpg.exceptions.InsufficientPrivilegeError	ok	equal		
+asyncpg.exceptions.InsufficientResourcesError	ok	equal		
+asyncpg.exceptions.IntegrityConstraintViolationError	ok	equal		
+asyncpg.exceptions.InternalServerError	ok	equal		
+asyncpg.exceptions.IntervalFieldOverflowError	ok	equal		
+asyncpg.exceptions.InvalidArgumentForLogarithmError	ok	equal		
+asyncpg.exceptions.InvalidArgumentForNthValueFunctionError	ok	equal		
+asyncpg.exceptions.InvalidArgumentForNtileFunctionError	ok	equal		
+asyncpg.exceptions.InvalidArgumentForPowerFunctionError	ok	equal		
+asyncpg.exceptions.InvalidArgumentForSQLJsonDatetimeFunctionError	ok	equal		
+asyncpg.exceptions.InvalidArgumentForWidthBucketFunctionError	ok	equal		
+asyncpg.exceptions.InvalidArgumentForXqueryError	ok	equal		
+asyncpg.exceptions.InvalidAuthorizationSpecificationError	ok	equal		
+asyncpg.exceptions.InvalidBinaryRepresentationError	ok	equal		
+asyncpg.exceptions.InvalidCachedStatementError	ok	equal		
+asyncpg.exceptions.InvalidCatalogNameError	ok	equal		
+asyncpg.exceptions.InvalidCharacterValueForCastError	ok	equal		
+asyncpg.exceptions.InvalidColumnDefinitionError	ok	equal		
+asyncpg.exceptions.InvalidColumnReferenceError	ok	equal		
+asyncpg.exceptions.InvalidCursorDefinitionError	ok	equal		
+asyncpg.exceptions.InvalidCursorNameError	ok	equal		
+asyncpg.exceptions.InvalidCursorStateError	ok	equal		
+asyncpg.exceptions.InvalidDatabaseDefinitionError	ok	equal		
+asyncpg.exceptions.InvalidDatetimeFormatError	ok	equal		
+asyncpg.exceptions.InvalidEscapeCharacterError	ok	equal		
+asyncpg.exceptions.InvalidEscapeOctetError	ok	equal		
+asyncpg.exceptions.InvalidEscapeSequenceError	ok	equal		
+asyncpg.exceptions.InvalidForeignKeyError	ok	equal		
+asyncpg.exceptions.InvalidFunctionDefinitionError	ok	equal		
+asyncpg.exceptions.InvalidGrantOperationError	ok	equal		
+asyncpg.exceptions.InvalidGrantorError	ok	equal		
+asyncpg.exceptions.InvalidIndicatorParameterValueError	ok	equal		
+asyncpg.exceptions.InvalidJsonTextError	ok	equal		
+asyncpg.exceptions.InvalidLocatorSpecificationError	ok	equal		
+asyncpg.exceptions.InvalidNameError	ok	equal		
+asyncpg.exceptions.InvalidObjectDefinitionError	ok	equal		
+asyncpg.exceptions.InvalidParameterValueError	ok	equal		
+asyncpg.exceptions.InvalidPasswordError	ok	equal		
+asyncpg.exceptions.InvalidPrecedingOrFollowingSizeError	ok	equal		
+asyncpg.exceptions.InvalidPreparedStatementDefinitionError	ok	equal		
+asyncpg.exceptions.InvalidRecursionError	ok	equal		
+asyncpg.exceptions.InvalidRegularExpressionError	ok	equal		
+asyncpg.exceptions.InvalidRoleSpecificationError	ok	equal		
+asyncpg.exceptions.InvalidRowCountInLimitClauseError	ok	equal		
+asyncpg.exceptions.InvalidRowCountInResultOffsetClauseError	ok	equal		
+asyncpg.exceptions.InvalidSQLJsonSubscriptError	ok	equal		
+asyncpg.exceptions.InvalidSQLStatementNameError	ok	equal		
+asyncpg.exceptions.InvalidSavepointSpecificationError	ok	equal		
+asyncpg.exceptions.InvalidSchemaDefinitionError	ok	equal		
+asyncpg.exceptions.InvalidSchemaNameError	ok	equal		
+asyncpg.exceptions.InvalidSqlstateReturnedError	ok	equal		
+asyncpg.exceptions.InvalidTableDefinitionError	ok	equal		
+asyncpg.exceptions.InvalidTablesampleArgumentError	ok	equal		
+asyncpg.exceptions.InvalidTablesampleRepeatError	ok	equal		
+asyncpg.exceptions.InvalidTextRepresentationError	ok	equal		
+asyncpg.exceptions.InvalidTimeZoneDisplacementValueError	ok	equal		
+asyncpg.exceptions.InvalidTransactionInitiationError	ok	equal		
+asyncpg.exceptions.InvalidTransactionStateError	ok	equal		
+asyncpg.exceptions.InvalidTransactionTerminationError	ok	equal		
+asyncpg.exceptions.InvalidUseOfEscapeCharacterError	ok	equal		
+asyncpg.exceptions.InvalidXmlCommentError	ok	equal		
+asyncpg.exceptions.InvalidXmlContentError	ok	equal		
+asyncpg.exceptions.InvalidXmlDocumentError	ok	equal		
+asyncpg.exceptions.InvalidXmlProcessingInstructionError	ok	equal		
+asyncpg.exceptions.LocatorError	ok	equal		
+asyncpg.exceptions.LockFileExistsError	ok	equal		
+asyncpg.exceptions.LockNotAvailableError	ok	equal		
+asyncpg.exceptions.ModifyingExternalRoutineSQLDataNotPermittedError	ok	equal		
+asyncpg.exceptions.ModifyingSQLDataNotPermittedError	ok	equal		
+asyncpg.exceptions.MoreThanOneSQLJsonItemError	ok	equal		
+asyncpg.exceptions.MostSpecificTypeMismatchError	ok	equal		
+asyncpg.exceptions.NameTooLongError	ok	equal		
+asyncpg.exceptions.NoActiveSQLTransactionError	ok	equal		
+asyncpg.exceptions.NoActiveSQLTransactionForBranchTransactionError	ok	equal		
+asyncpg.exceptions.NoAdditionalDynamicResultSetsReturned	crash	breaks	equal	
+asyncpg.exceptions.NoData	crash	breaks	equal	
+asyncpg.exceptions.NoDataFoundError	ok	equal		
+asyncpg.exceptions.NoSQLJsonItemError	ok	equal		
+asyncpg.exceptions.NonNumericSQLJsonItemError	ok	equal		
+asyncpg.exceptions.NonUniqueKeysInAJsonObjectError	ok	equal		
+asyncpg.exceptions.NonstandardUseOfEscapeCharacterError	ok	equal		
+asyncpg.exceptions.NotAnXmlDocumentError	ok	equal		
+asyncpg.exceptions.NotNullViolationError	ok	equal		
+asyncpg.exceptions.NullValueEliminatedInSetFunction	crash	breaks	equal	
+asyncpg.exceptions.NullValueInExternalRoutineNotAllowedError	ok	equal		
+asyncpg.exceptions.NullValueNoIndicatorParameterError	ok	equal		
+asyncpg.exceptions.NullValueNotAllowedError	ok	equal		
+asyncpg.exceptions.NumericValueOutOfRangeError	ok	equal		
+asyncpg.exceptions.ObjectInUseError	ok	equal		
+asyncpg.exceptions.ObjectNotInPrerequisiteStateError	ok	equal		
+asyncpg.exceptions.OperatorInterventionError	ok	equal		
+asyncpg.exceptions.OutOfMemoryError	ok	equal		
+asyncpg.exceptions.PLPGSQLError	ok	equal		
+asyncpg.exceptions.PostgresConnectionError	ok	equal		
+asyncpg.exceptions.PostgresFloatingPointError	ok	equal		
+asyncpg.exceptions.PostgresIOError	ok	equal		
+asyncpg.exceptions.PostgresSyntaxError	ok	equal		
+asyncpg.exceptions.PostgresSystemError	ok	equal		
+asyncpg.exceptions.PostgresWarning	crash	breaks	equal	
+asyncpg.exceptions.PrivilegeNotGranted	crash	breaks	equal	
+asyncpg.exceptions.PrivilegeNotRevoked	crash	breaks	equal	
+asyncpg.exceptions.ProgramLimitExceededError	ok	equal		
+asyncpg.exceptions.ProhibitedExternalRoutineSQLStatementAttemptedError	ok	equal		
+asyncpg.exceptions.ProhibitedSQLStatementAttemptedError	ok	equal		
+asyncpg.exceptions.ProtocolViolationError	ok	equal		
+asyncpg.exceptions.QueryCanceledError	ok	equal		
+asyncpg.exceptions.RaiseError	ok	equal		
+asyncpg.exceptions.ReadOnlySQLTransactionError	ok	equal		
+asyncpg.exceptions.ReadingExternalRoutineSQLDataNotPermittedError	ok	equal		
+asyncpg.exceptions.ReadingSQLDataNotPermittedError	ok	equal		
+asyncpg.exceptions.ReservedNameError	ok	equal		
+asyncpg.exceptions.RestrictViolationError	ok	equal		
+asyncpg.exceptions.SQLJsonArrayNotFoundError	ok	equal		
+asyncpg.exceptions.SQLJsonItemCannotBeCastToTargetTypeError	ok	equal		
+asyncpg.exceptions.SQLJsonMemberNotFoundError	ok	equal		
+asyncpg.exceptions.SQLJsonNumberNotFoundError	ok	equal		
+asyncpg.exceptions.SQLJsonObjectNotFoundError	ok	equal		
+asyncpg.exceptions.SQLJsonScalarRequiredError	ok	equal		
+asyncpg.exceptions.SQLRoutineError	ok	equal		
+asyncpg.exceptions.SQLStatementNotYetCompleteError	ok	equal		
+asyncpg.exceptions.SavepointError	ok	equal		
+asyncpg.exceptions.SchemaAndDataStatementMixingNotSupportedError	ok	equal		
+asyncpg.exceptions.SequenceGeneratorLimitExceededError	ok	equal		
+asyncpg.exceptions.SerializationError	ok	equal		
+asyncpg.exceptions.SingletonSQLJsonItemRequiredError	ok	equal		
+asyncpg.exceptions.SnapshotTooOldError	ok	equal		
+asyncpg.exceptions.SrfProtocolViolatedError	ok	equal		
+asyncpg.exceptions.StackedDiagnosticsAccessedWithoutActiveHandlerError	ok	equal		
+asyncpg.exceptions.StatementCompletionUnknownError	ok	equal		
+asyncpg.exceptions.StatementTooComplexError	ok	equal		
+asyncpg.exceptions.StringDataLengthMismatchError	ok	equal		
+asyncpg.exceptions.StringDataRightTruncation	crash	breaks	equal	
+asyncpg.exceptions.StringDataRightTruncationError	ok	equal		
+asyncpg.exceptions.SubstringError	ok	equal		
+asyncpg.exceptions.SyntaxOrAccessError	ok	equal		
+asyncpg.exceptions.TooManyArgumentsError	ok	equal		
+asyncpg.exceptions.TooManyColumnsError	ok	equal		
+asyncpg.exceptions.TooManyConnectionsError	ok	equal		
+asyncpg.exceptions.TooManyJsonArrayElementsError	ok	equal		
+asyncpg.exceptions.TooManyJsonObjectMembersError	ok	equal		
+asyncpg.exceptions.TooManyRowsError	ok	equal		
+asyncpg.exceptions.TransactionIntegrityConstraintViolationError	ok	equal		
+asyncpg.exceptions.TransactionResolutionUnknownError	ok	equal		
+asyncpg.exceptions.TransactionRollbackError	ok	equal		
+asyncpg.exceptions.TransactionTimeoutError	ok	equal		
+asyncpg.exceptions.TriggerProtocolViolatedError	ok	equal		
+asyncpg.exceptions.TriggeredActionError	ok	equal		
+asyncpg.exceptions.TriggeredDataChangeViolationError	ok	equal		
+asyncpg.exceptions.TrimError	ok	equal		
+asyncpg.exceptions.UndefinedColumnError	ok	equal		
+asyncpg.exceptions.UndefinedFileError	ok	equal		
+asyncpg.exceptions.UndefinedFunctionError	ok	equal		
+asyncpg.exceptions.UndefinedObjectError	ok	equal		
+asyncpg.exceptions.UndefinedParameterError	ok	equal		
+asyncpg.exceptions.UndefinedTableError	ok	equal		
+asyncpg.exceptions.UniqueViolationError	ok	equal		
+asyncpg.exceptions.UnsafeNewEnumValueUsageError	ok	equal		
+asyncpg.exceptions.UnterminatedCStringError	ok	equal		
+asyncpg.exceptions.UntranslatableCharacterError	ok	equal		
+asyncpg.exceptions.WindowingError	ok	equal		
+asyncpg.exceptions.WithCheckOptionViolationError	ok	equal		
+asyncpg.exceptions.WrongObjectTypeError	ok	equal		
+asyncpg.exceptions.ZeroLengthCharacterStringError	ok	equal		
+asyncpg.exceptions._base.ClientConfigurationError	ok	equal		inherited
+asyncpg.exceptions._base.DataError	ok	equal		inherited
+asyncpg.exceptions._base.FatalPostgresError	ok	equal		
+asyncpg.exceptions._base.InterfaceError	ok	equal		flagged
+asyncpg.exceptions._base.InterfaceWarning	ok	equal		flagged
+asyncpg.exceptions._base.InternalClientError	ok	equal		
+asyncpg.exceptions._base.OutdatedSchemaCacheError	ok	equal		flagged
+asyncpg.exceptions._base.PostgresError	ok	equal		
+asyncpg.exceptions._base.ProtocolError	ok	equal		
+asyncpg.exceptions._base.TargetServerAttributeNotMatched	ok	equal		
+asyncpg.exceptions._base.UnknownPostgresError	ok	equal		
+asyncpg.exceptions._base.UnsupportedClientFeatureError	ok	equal		inherited
+asyncpg.exceptions._base.UnsupportedServerFeatureError	ok	equal		inherited
+asyncpg.pgproto.pgproto.BufferError	ok	equal		
+azure.core.exceptions.AzureError	ok	equal		flagged
+azure.core.exceptions.ClientAuthenticationError	ok	equal		inherited
+azure.core.exceptions.DecodeError	ok	equal		inherited
+azure.core.exceptions.DeserializationError	ok	equal		
+azure.core.exceptions.HttpResponseError	ok	equal		flagged
+azure.core.exceptions.IncompleteReadError	ok	equal		inherited
+azure.core.exceptions.ODataV4Error	not checked	breaks		flagged
+azure.core.exceptions.ResourceExistsError	ok	equal		inherited
+azure.core.exceptions.ResourceModifiedError	ok	equal		inherited
+azure.core.exceptions.ResourceNotFoundError	ok	equal		inherited
+azure.core.exceptions.ResourceNotModifiedError	ok	equal		inherited
+azure.core.exceptions.ResponseNotReadError	crash	breaks	equal	
+azure.core.exceptions.SerializationError	ok	equal		
+azure.core.exceptions.ServiceRequestError	ok	equal		inherited
+azure.core.exceptions.ServiceRequestTimeoutError	ok	equal		inherited
+azure.core.exceptions.ServiceResponseError	ok	equal		inherited
+azure.core.exceptions.ServiceResponseTimeoutError	ok	equal		inherited
+azure.core.exceptions.StreamClosedError	crash	breaks	equal	
+azure.core.exceptions.StreamConsumedError	crash	breaks	equal	
+azure.core.exceptions.TooManyRedirectsError	ok	equal		flagged
+azure.core.pipeline.transport._base_async._ResponseStopIteration	ok	equal		
+azure.core.polling.base_polling.BadResponse	ok	equal		
+azure.core.polling.base_polling.BadStatus	ok	equal		
+azure.core.polling.base_polling.OperationFailed	ok	equal		
+black.brackets.BracketMatchError	ok	equal		
+black.linegen.CannotSplit	ok	equal		
+black.parsing.ASTSafetyError	ok	equal		
+black.parsing.InvalidInput	ok	equal		
+black.parsing.SourceASTParseError	ok	equal		
+black.report.NothingChanged	ok	equal		
+black.trans.CannotTransform	ok	equal		
+botocore.credentials._ExpiredLegacySSOTokenError	ok	equal		inherited
+botocore.discovery.EndpointDiscoveryException	ok	equal		inherited
+botocore.discovery.EndpointDiscoveryRefreshFailed	ok	equal		inherited
+botocore.discovery.EndpointDiscoveryRequired	ok	equal		inherited
+botocore.eventstream.ChecksumMismatch	crash	breaks	equal	flagged
+botocore.eventstream.DuplicateHeader	changed	changed		
+botocore.eventstream.InvalidHeadersLength	changed	changed		
+botocore.eventstream.InvalidPayloadLength	changed	changed		
+botocore.eventstream.NoInitialResponseError	crash	breaks	equal	
+botocore.eventstream.ParserError	ok	equal		
+botocore.exceptions.AliasConflictParameterError	ok	equal		inherited
+botocore.exceptions.ApiVersionNotFoundError	ok	equal		inherited
+botocore.exceptions.AwsChunkedWrapperError	ok	equal		inherited
+botocore.exceptions.BaseEndpointResolverError	ok	equal		inherited
+botocore.exceptions.BotoCoreError	ok	equal		flagged
+botocore.exceptions.CapacityNotAvailableError	ok	equal		inherited
+botocore.exceptions.ChecksumError	ok	equal		inherited
+botocore.exceptions.ClientError	ok	equal		
+botocore.exceptions.ConfigNotFound	ok	equal		inherited
+botocore.exceptions.ConfigParseError	ok	equal		inherited
+botocore.exceptions.ConnectTimeoutError	ok	equal		inherited
+botocore.exceptions.ConnectionClosedError	ok	equal		inherited
+botocore.exceptions.ConnectionError	ok	equal		inherited
+botocore.exceptions.CredentialRetrievalError	ok	equal		inherited
+botocore.exceptions.DataNotFoundError	ok	equal		inherited
+botocore.exceptions.EndpointConnectionError	ok	equal		inherited
+botocore.exceptions.EndpointProviderError	ok	equal		inherited
+botocore.exceptions.EndpointResolutionError	ok	equal		inherited
+botocore.exceptions.EndpointVariantError	ok	equal		inherited
+botocore.exceptions.EventStreamError	changed	replaced		
+botocore.exceptions.FlexibleChecksumError	ok	equal		inherited
+botocore.exceptions.HTTPClientError	ok	equal		flagged
+botocore.exceptions.ImminentRemovalWarning	ok	equal		
+botocore.exceptions.IncompleteReadError	ok	equal		inherited
+botocore.exceptions.InfiniteLoopConfigError	ok	equal		inherited
+botocore.exceptions.InvalidChecksumConfigError	ok	equal		inherited
+botocore.exceptions.InvalidConfigError	ok	equal		inherited
+botocore.exceptions.InvalidDNSNameError	ok	equal		inherited
+botocore.exceptions.InvalidDefaultsMode	ok	equal		inherited
+botocore.exceptions.InvalidEndpointConfigurationError	ok	equal		inherited
+botocore.exceptions.InvalidEndpointDiscoveryConfigurationError	ok	equal		inherited
+botocore.exceptions.InvalidExpressionError	ok	equal		inherited
+botocore.exceptions.InvalidHostLabelError	ok	equal		inherited
+botocore.exceptions.InvalidIMDSEndpointError	ok	equal		inherited
+botocore.exceptions.InvalidIMDSEndpointModeError	ok	equal		inherited
+botocore.exceptions.InvalidMaxRetryAttemptsError	ok	equal		inherited
+botocore.exceptions.InvalidProxiesConfigError	ok	equal		inherited
+botocore.exceptions.InvalidRegionError	ok	equal		inherited
+botocore.exceptions.InvalidRetryConfigurationError	ok	equal		inherited
+botocore.exceptions.InvalidRetryModeError	ok	equal		inherited
+botocore.exceptions.InvalidS3AddressingStyleError	ok	equal		inherited
+botocore.exceptions.InvalidS3UsEast1RegionalEndpointConfigError	ok	equal		inherited
+botocore.exceptions.InvalidSTSRegionalEndpointsConfigError	ok	equal		inherited
+botocore.exceptions.LoginAuthorizationCodeError	ok	equal		inherited
+botocore.exceptions.LoginError	ok	equal		inherited
+botocore.exceptions.LoginInsufficientPermissions	ok	equal		inherited
+botocore.exceptions.LoginInvalidCachedTokenError	ok	equal		inherited
+botocore.exceptions.LoginRefreshRequired	ok	equal		inherited
+botocore.exceptions.LoginTokenLoadError	ok	equal		inherited
+botocore.exceptions.MD5UnavailableError	ok	equal		inherited
+botocore.exceptions.MetadataRetrievalError	ok	equal		inherited
+botocore.exceptions.MissingDependencyException	ok	equal		inherited
+botocore.exceptions.MissingParametersError	ok	equal		inherited
+botocore.exceptions.MissingServiceIdError	crash	breaks	equal	flagged
+botocore.exceptions.NoAuthTokenError	ok	equal		inherited
+botocore.exceptions.NoCredentialsError	ok	equal		inherited
+botocore.exceptions.NoRegionError	ok	equal		inherited
+botocore.exceptions.OperationNotPageableError	ok	equal		inherited
+botocore.exceptions.PaginationError	ok	equal		inherited
+botocore.exceptions.ParamValidationError	ok	equal		inherited
+botocore.exceptions.PartialCredentialsError	ok	equal		inherited
+botocore.exceptions.ProfileNotFound	ok	equal		inherited
+botocore.exceptions.ProxyConnectionError	ok	equal		inherited
+botocore.exceptions.RangeError	ok	equal		inherited
+botocore.exceptions.ReadTimeoutError	ok	equal		inherited
+botocore.exceptions.RefreshWithMFAUnsupportedError	ok	equal		inherited
+botocore.exceptions.ResponseStreamingError	ok	equal		inherited
+botocore.exceptions.SSLError	ok	equal		inherited
+botocore.exceptions.SSOError	ok	equal		inherited
+botocore.exceptions.SSOTokenLoadError	ok	equal		inherited
+botocore.exceptions.ServiceNotInRegionError	ok	equal		inherited
+botocore.exceptions.StubAssertionError	ok	equal		inherited
+botocore.exceptions.StubResponseError	ok	equal		inherited
+botocore.exceptions.TokenRetrievalError	ok	equal		inherited
+botocore.exceptions.UnStubbedResponseError	ok	equal		inherited
+botocore.exceptions.UnauthorizedSSOTokenError	ok	equal		inherited
+botocore.exceptions.UndefinedModelAttributeError	ok	equal		
+botocore.exceptions.UnknownClientMethodError	ok	equal		inherited
+botocore.exceptions.UnknownCredentialError	ok	equal		inherited
+botocore.exceptions.UnknownEndpointError	ok	equal		inherited
+botocore.exceptions.UnknownEndpointResolutionBuiltInName	ok	equal		inherited
+botocore.exceptions.UnknownFIPSEndpointError	ok	equal		inherited
+botocore.exceptions.UnknownKeyError	ok	equal		inherited
+botocore.exceptions.UnknownParameterError	ok	equal		inherited
+botocore.exceptions.UnknownRegionError	ok	equal		inherited
+botocore.exceptions.UnknownServiceError	ok	equal		inherited
+botocore.exceptions.UnknownServiceStyle	ok	equal		inherited
+botocore.exceptions.UnknownSignatureVersionError	ok	equal		inherited
+botocore.exceptions.UnknownTokenProviderError	ok	equal		inherited
+botocore.exceptions.UnseekableStreamError	ok	equal		inherited
+botocore.exceptions.UnsupportedOutpostResourceError	ok	equal		inherited
+botocore.exceptions.UnsupportedS3AccesspointConfigurationError	ok	equal		inherited
+botocore.exceptions.UnsupportedS3ArnError	ok	equal		inherited
+botocore.exceptions.UnsupportedS3ConfigurationError	ok	equal		inherited
+botocore.exceptions.UnsupportedS3ControlArnError	ok	equal		inherited
+botocore.exceptions.UnsupportedS3ControlConfigurationError	ok	equal		inherited
+botocore.exceptions.UnsupportedServiceProtocolsError	ok	equal		inherited
+botocore.exceptions.UnsupportedSignatureVersionError	ok	equal		inherited
+botocore.exceptions.UnsupportedTLSVersionWarning	ok	equal		
+botocore.exceptions.ValidationError	ok	equal		inherited
+botocore.exceptions.WaiterConfigError	ok	equal		inherited
+botocore.exceptions.WaiterError	crash	breaks	equal	flagged
+botocore.model.InvalidShapeError	ok	equal		
+botocore.model.InvalidShapeReferenceError	ok	equal		
+botocore.model.NoShapeFoundError	ok	equal		
+botocore.model.OperationNotFoundError	ok	equal		
+botocore.parsers.ResponseParserError	ok	equal		
+botocore.utils.BadIMDSRequestError	ok	equal		flagged
+botocore.utils.InvalidArnException	ok	equal		
+botocore.utils._RetriesExceededError	ok	equal		
+cattrs.errors.BaseValidationError	ok	equal		
+cattrs.errors.CattrsError	ok	equal		
+cattrs.errors.ClassValidationError	ok	equal		
+cattrs.errors.ForbiddenExtraKeysError	ok	equal		
+cattrs.errors.IterableValidationError	ok	equal		
+cattrs.errors.StructureHandlerNotFoundError	ok	equal		
+celery.backends.couchbase.DocumentNotFoundException	ok	equal		
+celery.backends.rpc.BacklogLimitExceeded	ok	equal		
+celery.beat.SchedulingError	ok	equal		
+celery.beat._PidboxStopping	ok	equal		
+celery.contrib.migrate.StopFiltering	ok	equal		
+celery.exceptions.AlreadyRegistered	ok	equal		
+celery.exceptions.AlwaysEagerIgnored	ok	equal		
+celery.exceptions.BackendError	ok	equal		
+celery.exceptions.BackendGetMetaError	ok	equal		flagged
+celery.exceptions.BackendStoreError	ok	equal		flagged
+celery.exceptions.CDeprecationWarning	ok	equal		
+celery.exceptions.CPendingDeprecationWarning	ok	equal		
+celery.exceptions.CeleryCommandException	crash	breaks	equal	flagged
+celery.exceptions.CeleryError	ok	equal		
+celery.exceptions.CeleryWarning	ok	equal		
+celery.exceptions.ChordError	ok	equal		
+celery.exceptions.DuplicateNodenameWarning	ok	equal		
+celery.exceptions.DuplicateTaskNameWarning	ok	equal		
+celery.exceptions.FixupWarning	ok	equal		
+celery.exceptions.Ignore	ok	equal		
+celery.exceptions.ImproperlyConfigured	ok	equal		
+celery.exceptions.IncompleteStream	ok	equal		
+celery.exceptions.InvalidTaskError	ok	equal		
+celery.exceptions.MaxRetriesExceededError	ok	equal		flagged
+celery.exceptions.NotConfigured	ok	equal		
+celery.exceptions.NotRegistered	ok	equal		
+celery.exceptions.QueueNotFound	ok	equal		
+celery.exceptions.Reject	ok	equal		
+celery.exceptions.Retry	changed	changed		
+celery.exceptions.SecurityError	ok	equal		
+celery.exceptions.SecurityWarning	ok	equal		
+celery.exceptions.TaskError	ok	equal		
+celery.exceptions.TaskPredicate	ok	equal		
+celery.exceptions.TaskRevokedError	ok	equal		
+celery.exceptions.TimeoutError	ok	equal		
+celery.exceptions.WorkerShutdown	ok	equal		
+celery.exceptions.WorkerTerminate	ok	equal		
+celery.platforms.LockFailed	ok	equal		
+celery.schedules.ParseException	ok	equal		
+celery.utils.graph.CycleError	ok	equal		
+celery.utils.imports.NotAPackage	ok	equal		
+celery.utils.serialization.UnpickleableExceptionWrapper	ok	equal		
+click.exceptions.Abort	ok	equal		
+click.exceptions.BadArgumentUsage	ok	equal		inherited
+click.exceptions.BadOptionUsage	crash	breaks	equal	flagged
+click.exceptions.BadParameter	ok	equal		flagged
+click.exceptions.ClickException	ok	equal		
+click.exceptions.Exit	changed	changed		flagged
+click.exceptions.FileError	ok	equal		flagged
+click.exceptions.MissingParameter	ok	equal		flagged
+click.exceptions.NoArgsIsHelpError	not checked	not built		
+click.exceptions.NoSuchCommand	ok	equal		flagged
+click.exceptions.NoSuchOption	ok	equal		flagged
+click.exceptions.UsageError	ok	equal		flagged
+clickhouse_connect.cc_sqlalchemy.alembic.compare.UnsupportedTableChangeError	crash	breaks	equal	
+clickhouse_connect.cc_sqlalchemy.alembic.indexes.IndexComparisonError	crash	breaks	equal	flagged
+clickhouse_connect.cc_sqlalchemy.alembic.projections.ProjectionComparisonError	crash	breaks	equal	flagged
+clickhouse_connect.cc_sqlalchemy.inspector._NoSuchTableError	ok	equal		
+clickhouse_connect.datatypes.binary_value.UnsupportedBinaryTypeError	ok	equal		
+clickhouse_connect.driver._backend.http_sync._IncompleteResponseError	ok	equal		
+clickhouse_connect.driver.asyncqueue.Empty	ok	equal		
+clickhouse_connect.driver.asyncqueue.Full	ok	equal		
+clickhouse_connect.driver.compression._ZstdUnavailableError	ok	equal		
+clickhouse_connect.driver.exceptions.ClickHouseError	ok	equal		
+clickhouse_connect.driver.exceptions.DataError	ok	equal		inherited
+clickhouse_connect.driver.exceptions.DatabaseError	ok	equal		inherited
+clickhouse_connect.driver.exceptions.Error	ok	equal		flagged
+clickhouse_connect.driver.exceptions.IntegrityError	ok	equal		inherited
+clickhouse_connect.driver.exceptions.InterfaceError	ok	equal		inherited
+clickhouse_connect.driver.exceptions.InternalError	ok	equal		inherited
+clickhouse_connect.driver.exceptions.NotSupportedError	ok	equal		inherited
+clickhouse_connect.driver.exceptions.OperationalError	ok	equal		inherited
+clickhouse_connect.driver.exceptions.ProgrammingError	ok	equal		inherited
+clickhouse_connect.driver.exceptions.StreamClosedError	crash	breaks	equal	
+clickhouse_connect.driver.exceptions.StreamCompleteException	ok	equal		
+clickhouse_connect.driver.exceptions.StreamFailureError	ok	equal		inherited
+clickhouse_connect.driver.exceptions.Warning	ok	equal		
+cohere.core.api_error.ApiError	ok	equal		flagged
+cohere.core.http_sse._exceptions.SSEError	ok	equal		inherited
+cohere.core.parse_error.ParsingError	ok	equal		flagged
+cohere.errors.bad_request_error.BadRequestError	ok	equal		flagged
+cohere.errors.client_closed_request_error.ClientClosedRequestError	ok	equal		flagged
+cohere.errors.forbidden_error.ForbiddenError	ok	equal		flagged
+cohere.errors.gateway_timeout_error.GatewayTimeoutError	ok	equal		flagged
+cohere.errors.internal_server_error.InternalServerError	ok	equal		flagged
+cohere.errors.invalid_token_error.InvalidTokenError	ok	equal		flagged
+cohere.errors.not_found_error.NotFoundError	ok	equal		flagged
+cohere.errors.not_implemented_error.NotImplementedError	ok	equal		flagged
+cohere.errors.service_unavailable_error.ServiceUnavailableError	ok	equal		flagged
+cohere.errors.too_many_requests_error.TooManyRequestsError	ok	equal		flagged
+cohere.errors.unauthorized_error.UnauthorizedError	ok	equal		flagged
+cohere.errors.unprocessable_entity_error.UnprocessableEntityError	ok	equal		flagged
+cohere.manually_maintained.cohere_aws.error.CohereError	ok	equal		flagged
+cryptography.exceptions.AlreadyFinalized	ok	equal		
+cryptography.exceptions.AlreadyUpdated	ok	equal		
+cryptography.exceptions.InternalError	crash	breaks	equal	flagged
+cryptography.exceptions.InvalidKey	ok	equal		
+cryptography.exceptions.InvalidSignature	ok	equal		
+cryptography.exceptions.InvalidTag	ok	equal		
+cryptography.exceptions.NotYetFinalized	ok	equal		
+cryptography.exceptions.UnsupportedAlgorithm	ok	equal		flagged
+cryptography.fernet.InvalidToken	ok	equal		
+cryptography.hazmat.bindings._rust.x509.VerificationError	unsendable	replaced		
+cryptography.hazmat.primitives.keywrap.InvalidUnwrap	ok	equal		
+cryptography.hazmat.primitives.twofactor.InvalidToken	ok	equal		
+cryptography.utils.CryptographyDeprecationWarning	ok	equal		
+cryptography.utils.InterfaceNotImplemented	ok	equal		
+cryptography.x509.base.AttributeNotFound	crash	breaks	equal	flagged
+cryptography.x509.base.InvalidVersion	crash	breaks	equal	flagged
+cryptography.x509.extensions.DuplicateExtension	crash	breaks	equal	flagged
+cryptography.x509.extensions.ExtensionNotFound	crash	breaks	equal	flagged
+cryptography.x509.general_name.UnsupportedGeneralNameType	ok	equal		
+docker.credentials.errors.CredentialsNotFound	ok	equal		
+docker.credentials.errors.InitializationError	ok	equal		
+docker.credentials.errors.StoreError	ok	equal		
+docker.errors.APIError	ok	equal		flagged
+docker.errors.BuildError	crash	breaks	equal	flagged
+docker.errors.ContainerError	crash	breaks	equal	flagged
+docker.errors.ContextAlreadyExists	ok	equal		flagged
+docker.errors.ContextException	ok	equal		flagged
+docker.errors.ContextNotFound	ok	equal		flagged
+docker.errors.DeprecatedMethod	ok	equal		
+docker.errors.DockerException	ok	equal		
+docker.errors.ImageLoadError	ok	equal		
+docker.errors.ImageNotFound	ok	equal		inherited
+docker.errors.InvalidArgument	ok	equal		
+docker.errors.InvalidConfigFile	ok	equal		
+docker.errors.InvalidRepository	ok	equal		
+docker.errors.InvalidVersion	ok	equal		
+docker.errors.MissingContextParameter	ok	equal		flagged
+docker.errors.NotFound	ok	equal		inherited
+docker.errors.NullResource	ok	equal		
+docker.errors.StreamParseError	ok	equal		flagged
+docker.errors.TLSParameterError	ok	equal		flagged
+docker.utils.socket.SocketError	ok	equal		
+dvc.cli.DvcParserError	crash	breaks	equal	
+dvc.config.ConfigError	changed	changed		
+dvc.config.NoRemoteError	changed	changed		
+dvc.config.RemoteConfigError	changed	changed		
+dvc.config.RemoteNotFoundError	changed	changed		
+dvc.dependency.base.DependencyDoesNotExistError	changed	changed		
+dvc.dependency.base.DependencyIsNotFileOrDirError	changed	changed		
+dvc.dependency.base.DependencyIsStageFileError	changed	changed		
+dvc.dependency.param.BadParamFileError	ok	equal		
+dvc.dependency.param.MissingParamsError	ok	equal		
+dvc.dependency.param.MissingParamsFile	ok	equal		
+dvc.dependency.param.ParamsIsADirectoryError	ok	equal		
+dvc.dvcfile.FileIsGitIgnored	changed	changed		flagged
+dvc.dvcfile.ParametrizedDumpError	ok	equal		
+dvc.exceptions.ArgumentDuplicationError	changed	changed		
+dvc.exceptions.ArtifactNotFoundError	changed	changed		flagged
+dvc.exceptions.BadMetricError	changed	changed		
+dvc.exceptions.CacheLinkError	changed	changed		
+dvc.exceptions.CheckoutError	crash	breaks	equal	flagged
+dvc.exceptions.CheckoutErrorSuggestGit	changed	changed		
+dvc.exceptions.CircularDependencyError	changed	changed		
+dvc.exceptions.CollectCacheError	ok	equal		
+dvc.exceptions.ConfirmRemoveError	changed	changed		
+dvc.exceptions.CyclicGraphError	not checked	not built		
+dvc.exceptions.DownloadError	changed	changed		
+dvc.exceptions.DvcException	ok	equal		
+dvc.exceptions.ETagMismatchError	crash	breaks	equal	flagged
+dvc.exceptions.FileExistsLocallyError	changed	changed		flagged
+dvc.exceptions.FileMissingError	changed	changed		flagged
+dvc.exceptions.FileTransferError	changed	changed		
+dvc.exceptions.HTTPError	crash	breaks	equal	flagged
+dvc.exceptions.InitError	ok	equal		
+dvc.exceptions.InvalidArgumentError	ok	equal		
+dvc.exceptions.IsADirectoryError	ok	equal		
+dvc.exceptions.MergeError	ok	equal		
+dvc.exceptions.MoveNotDataSourceError	changed	changed		
+dvc.exceptions.NoOutputInExternalRepoError	crash	breaks	equal	flagged
+dvc.exceptions.NoOutputOrStageError	crash	breaks	equal	flagged
+dvc.exceptions.NoRemoteInExternalRepoError	changed	changed		
+dvc.exceptions.NotDvcRepoError	ok	equal		
+dvc.exceptions.OutputDuplicationError	not checked	not built		flagged
+dvc.exceptions.OutputNotFoundError	changed	changed		flagged
+dvc.exceptions.OverlappingOutputPathsError	crash	breaks	equal	flagged
+dvc.exceptions.PathMissingError	crash	breaks	equal	flagged
+dvc.exceptions.PrettyDvcException	ok	equal		
+dvc.exceptions.ReproductionError	ok	equal		
+dvc.exceptions.RevCollectionError	changed	changed		
+dvc.exceptions.StageNotFoundError	ok	equal		
+dvc.exceptions.StagePathAsOutputError	crash	breaks	equal	flagged
+dvc.exceptions.URLMissingError	changed	changed		
+dvc.exceptions.UploadError	changed	changed		
+dvc.lock.LockError	ok	equal		
+dvc.logger.LoggingException	changed	changed		
+dvc.output.OutputAlreadyTrackedError	changed	changed		
+dvc.output.OutputDoesNotExistError	changed	changed		
+dvc.output.OutputIsIgnoredError	crash	breaks	equal	
+dvc.output.OutputIsNotFileOrDirError	changed	changed		
+dvc.output.OutputIsStageFileError	changed	changed		
+dvc.parsing.EntryNotFound	ok	equal		
+dvc.parsing.ResolveError	ok	equal		
+dvc.parsing.context.ContextError	ok	equal		
+dvc.parsing.context.KeyNotInContext	ok	equal		
+dvc.parsing.context.MergeError	crash	breaks	equal	flagged
+dvc.parsing.context.ParamsLoadError	ok	equal		
+dvc.parsing.context.ReservedKeyError	changed	changed		flagged
+dvc.parsing.context.VarsAlreadyLoaded	ok	equal		
+dvc.parsing.interpolate.ParseError	ok	equal		
+dvc.render.converter.vega.FieldNotFoundError	crash	breaks	equal	flagged
+dvc.repo.datasets.DatasetNotFoundError	ok	equal		
+dvc.repo.experiments.exceptions.AmbiguousExpRefInfo	crash	breaks	equal	flagged
+dvc.repo.experiments.exceptions.BaselineMismatchError	crash	breaks	equal	flagged
+dvc.repo.experiments.exceptions.ExpNotStartedError	changed	changed		
+dvc.repo.experiments.exceptions.ExpQueueEmptyError	ok	equal		
+dvc.repo.experiments.exceptions.ExperimentExistsError	changed	changed		flagged
+dvc.repo.experiments.exceptions.InvalidExpRefError	changed	changed		
+dvc.repo.experiments.exceptions.InvalidExpRevError	changed	changed		
+dvc.repo.experiments.exceptions.MultipleBranchError	crash	breaks	equal	flagged
+dvc.repo.experiments.exceptions.UnresolvedExpNamesError	changed	changed		flagged
+dvc.repo.experiments.exceptions.UnresolvedQueueExpNamesError	changed	changed		inherited
+dvc.repo.experiments.exceptions.UnresolvedRunningExpNamesError	changed	changed		inherited
+dvc.repo.experiments.push.UploadError	crash	breaks	equal	flagged
+dvc.repo.experiments.queue.exceptions.CannotKillTasksError	changed	changed		
+dvc.repo.experiments.serialize.DeserializeError	ok	equal		
+dvc.repo.get.GetDVCFileError	crash	breaks	equal	
+dvc.repo.plots.NotAPlotError	changed	changed		
+dvc.repo.plots.PlotMetricTypeError	changed	changed		
+dvc.repo.plots.PropsNotFoundError	ok	equal		
+dvc.rwlock.RWLockFileCorruptedError	changed	changed		
+dvc.rwlock.RWLockFileFormatError	changed	changed		
+dvc.scm.CloneError	ok	equal		
+dvc.scm.GitAuthError	changed	changed		
+dvc.scm.InvalidRemoteSCMRepo	ok	equal		
+dvc.scm.NoSCMError	crash	breaks	equal	
+dvc.scm.RevError	ok	equal		
+dvc.scm.SCMError	ok	equal		
+dvc.stage.cache.RunCacheNotFoundError	crash	breaks	equal	
+dvc.stage.cache.RunCacheNotSupported	ok	equal		
+dvc.stage.exceptions.DataSourceChanged	changed	changed		
+dvc.stage.exceptions.DuplicateStageName	ok	equal		
+dvc.stage.exceptions.InvalidStageName	crash	breaks	equal	
+dvc.stage.exceptions.MissingDataSource	changed	changed		
+dvc.stage.exceptions.StageCmdFailedError	changed	changed		flagged
+dvc.stage.exceptions.StageCommitError	ok	equal		
+dvc.stage.exceptions.StageExternalOutputsError	ok	equal		
+dvc.stage.exceptions.StageFileAlreadyExistsError	ok	equal		
+dvc.stage.exceptions.StageFileBadNameError	ok	equal		
+dvc.stage.exceptions.StageFileDoesNotExistError	changed	changed		flagged
+dvc.stage.exceptions.StageFileIsNotDvcFileError	changed	changed		
+dvc.stage.exceptions.StageNameUnspecified	crash	breaks	equal	
+dvc.stage.exceptions.StageNotFound	crash	breaks	equal	flagged
+dvc.stage.exceptions.StagePathNotDirectoryError	ok	equal		
+dvc.stage.exceptions.StagePathNotFoundError	ok	equal		
+dvc.stage.exceptions.StagePathOutsideError	ok	equal		
+dvc.stage.exceptions.StageUpdateError	changed	changed		
+dvc.utils.fs.BasePathNotInCheckedPathException	crash	breaks	equal	flagged
+dvc.utils.serialize._common.EncodingError	crash	breaks	equal	
+dvc.utils.serialize._common.ParseError	crash	breaks	equal	flagged
+dvc.utils.serialize._json.JSONFileCorruptedError	changed	changed		flagged
+dvc.utils.serialize._py.PythonFileCorruptedError	changed	changed		
+dvc.utils.serialize._toml.TOMLFileCorruptedError	changed	changed		flagged
+dvc.utils.serialize._yaml.YAMLError	crash	breaks	equal	inherited
+dvc.utils.serialize._yaml.YAMLFileCorruptedError	changed	changed		flagged
+dvc.utils.strictyaml.YAMLSyntaxError	crash	breaks	equal	flagged
+dvc.utils.strictyaml.YAMLValidationError	crash	breaks	equal	flagged
+elasticsearch.ApiError	crash	breaks	equal	
+elasticsearch.AuthenticationException	crash	breaks	equal	
+elasticsearch.AuthorizationException	crash	breaks	equal	
+elasticsearch.BadRequestError	crash	breaks	equal	
+elasticsearch.ConflictError	crash	breaks	equal	
+elasticsearch.ElasticsearchWarning	ok	equal		
+elasticsearch.NotFoundError	crash	breaks	equal	
+elasticsearch.UnsupportedProductError	crash	breaks	equal	
+elasticsearch.dsl.document_base._CircularAnnotationError	ok	equal		
+elasticsearch.dsl.exceptions.ElasticsearchDslException	ok	equal		
+elasticsearch.dsl.exceptions.IllegalOperation	ok	equal		
+elasticsearch.dsl.exceptions.UnknownDslObject	ok	equal		
+elasticsearch.dsl.exceptions.ValidationException	ok	equal		
+elasticsearch.exceptions.GeneralAvailabilityWarning	ok	equal		
+elasticsearch.helpers.BulkIndexError	ok	equal		
+elasticsearch.helpers.ScanError	ok	equal		
+fsspec.asyn.FSSpecCoroutineCancel	ok	equal		
+fsspec.exceptions.BlocksizeMismatchError	ok	equal		
+fsspec.exceptions.FSTimeoutError	ok	equal		
+fsspec.implementations.dbfs.DatabricksException	crash	breaks	equal	flagged
+fsspec.implementations.ftp.TransferDone	ok	equal		
+fsspec.implementations.http_sync.JsHttpException	crash	breaks		
+fsspec.implementations.reference.ReferenceNotReachable	crash	breaks	equal	flagged
+github.GithubException.BadAttributeException	ok	equal		flagged
+github.GithubException.BadCredentialsException	ok	equal		inherited
+github.GithubException.BadUserAgentException	ok	equal		inherited
+github.GithubException.GithubException	ok	equal		flagged
+github.GithubException.IncompletableObject	ok	equal		inherited
+github.GithubException.RateLimitExceededExceedsMaxWait	ok	equal		flagged
+github.GithubException.RateLimitExceededException	ok	equal		inherited
+github.GithubException.TwoFactorException	ok	equal		inherited
+github.GithubException.UnknownObjectException	ok	equal		inherited
+google.api_core._feature_gating_helpers.FeatureGatingError	ok	equal		
+google.api_core.exceptions.Aborted	ok	equal		inherited
+google.api_core.exceptions.AlreadyExists	ok	equal		inherited
+google.api_core.exceptions.AsyncRestUnsupportedParameterError	ok	equal		
+google.api_core.exceptions.BadGateway	ok	equal		inherited
+google.api_core.exceptions.BadRequest	ok	equal		inherited
+google.api_core.exceptions.Cancelled	ok	equal		inherited
+google.api_core.exceptions.ClientError	ok	equal		inherited
+google.api_core.exceptions.Conflict	ok	equal		inherited
+google.api_core.exceptions.DataLoss	ok	equal		inherited
+google.api_core.exceptions.DeadlineExceeded	ok	equal		inherited
+google.api_core.exceptions.DuplicateCredentialArgs	ok	equal		
+google.api_core.exceptions.FailedPrecondition	ok	equal		inherited
+google.api_core.exceptions.Forbidden	ok	equal		inherited
+google.api_core.exceptions.GatewayTimeout	ok	equal		inherited
+google.api_core.exceptions.GoogleAPICallError	ok	equal		flagged
+google.api_core.exceptions.GoogleAPIError	ok	equal		
+google.api_core.exceptions.InternalServerError	ok	equal		inherited
+google.api_core.exceptions.InvalidArgument	ok	equal		inherited
+google.api_core.exceptions.LengthRequired	ok	equal		inherited
+google.api_core.exceptions.MethodNotAllowed	ok	equal		inherited
+google.api_core.exceptions.MethodNotImplemented	ok	equal		inherited
+google.api_core.exceptions.MissingStatusHeaderError	ok	equal		inherited
+google.api_core.exceptions.MovedPermanently	ok	equal		inherited
+google.api_core.exceptions.NotFound	ok	equal		inherited
+google.api_core.exceptions.NotModified	ok	equal		inherited
+google.api_core.exceptions.OutOfRange	ok	equal		inherited
+google.api_core.exceptions.PermissionDenied	ok	equal		inherited
+google.api_core.exceptions.PreconditionFailed	ok	equal		inherited
+google.api_core.exceptions.Redirection	ok	equal		inherited
+google.api_core.exceptions.RequestRangeNotSatisfiable	ok	equal		inherited
+google.api_core.exceptions.ResourceExhausted	ok	equal		inherited
+google.api_core.exceptions.ResumableTransferError	ok	equal		flagged
+google.api_core.exceptions.ResumeIncomplete	ok	equal		inherited
+google.api_core.exceptions.RetryError	ok	equal		
+google.api_core.exceptions.ServerError	ok	equal		inherited
+google.api_core.exceptions.ServiceUnavailable	ok	equal		inherited
+google.api_core.exceptions.TemporaryRedirect	ok	equal		inherited
+google.api_core.exceptions.TooManyRequests	ok	equal		inherited
+google.api_core.exceptions.TransferStalledError	ok	equal		inherited
+google.api_core.exceptions.Unauthenticated	ok	equal		inherited
+google.api_core.exceptions.Unauthorized	ok	equal		inherited
+google.api_core.exceptions.Unknown	ok	equal		inherited
+google.api_core.exceptions.UnseekableStreamError	ok	equal		inherited
+google.api_core.exceptions.UploadCancelledError	ok	equal		inherited
+google.api_core.future.async_future._OperationNotComplete	ok	equal		
+google.api_core.future.polling._OperationNotComplete	ok	equal		
+google.api_core.iam.InvalidOperationException	ok	equal		
+google.api_core.universe.EmptyUniverseError	crash	breaks	equal	
+google.api_core.universe.UniverseMismatchError	crash	breaks	equal	flagged
+groq.APIConnectionError	crash	breaks	equal	flagged
+groq.APIError	crash	breaks	equal	flagged
+groq.APIResponseValidationError	crash	breaks	equal	flagged
+groq.APIStatusError	crash	breaks	equal	flagged
+groq.APITimeoutError	ok	equal		flagged
+groq.AuthenticationError	crash	breaks	equal	inherited
+groq.BadRequestError	crash	breaks	equal	inherited
+groq.ConflictError	crash	breaks	equal	inherited
+groq.GroqError	ok	equal		
+groq.InternalServerError	crash	breaks	equal	inherited
+groq.NotFoundError	crash	breaks	equal	inherited
+groq.PermissionDeniedError	crash	breaks	equal	inherited
+groq.RateLimitError	crash	breaks	equal	inherited
+groq.UnprocessableEntityError	crash	breaks	equal	inherited
+groq._response.MissingStreamClassError	crash	breaks	equal	
+groq._response.StreamAlreadyConsumed	crash	breaks	equal	
+grpc.FutureCancelledError	ok	equal		
+grpc.FutureTimeoutError	ok	equal		
+grpc.RpcError	ok	equal		
+grpc._channel._InactiveRpcError	unsendable	replaced		flagged
+grpc._channel._MultiThreadedRendezvous	not checked	not built		inherited
+grpc._channel._Rendezvous	not checked	not built		flagged
+grpc._channel._SingleThreadedRendezvous	not checked	not built		inherited
+grpc._cython.cygrpc.AbortError	ok	equal		
+grpc._cython.cygrpc.AioRpcStatus	not checked	not built		
+grpc._cython.cygrpc.BaseError	ok	equal		
+grpc._cython.cygrpc.ExecuteBatchError	ok	equal		
+grpc._cython.cygrpc.InternalError	ok	equal		
+grpc._cython.cygrpc.UsageError	ok	equal		
+grpc._cython.cygrpc._RequestCallError	ok	equal		
+grpc._cython.cygrpc._ServerStoppedError	ok	equal		
+grpc._cython.cygrpc._WatchConnectivityFailed	ok	equal		
+grpc._interceptor._FailureOutcome	crash	breaks	equal	flagged
+grpc.aio._call.AioRpcError	ok	equal		
+grpc.experimental.ExperimentalApiWarning	ok	equal		
+grpc.experimental.UsageError	ok	equal		
+grpc.framework.foundation.abandonment.Abandoned	ok	equal		
+grpc.framework.foundation.future.CancelledError	ok	equal		
+grpc.framework.foundation.future.TimeoutError	ok	equal		
+grpc.framework.interfaces.base.base.NoSuchMethodError	crash	breaks	equal	flagged
+grpc.framework.interfaces.face.face.AbortionError	crash	breaks	equal	flagged
+grpc.framework.interfaces.face.face.CancellationError	crash	breaks	equal	inherited
+grpc.framework.interfaces.face.face.ExpirationError	crash	breaks	equal	inherited
+grpc.framework.interfaces.face.face.LocalError	crash	breaks	equal	inherited
+grpc.framework.interfaces.face.face.LocalShutdownError	crash	breaks	equal	inherited
+grpc.framework.interfaces.face.face.NetworkError	crash	breaks	equal	inherited
+grpc.framework.interfaces.face.face.NoSuchMethodError	crash	breaks	equal	flagged
+grpc.framework.interfaces.face.face.RemoteError	crash	breaks	equal	inherited
+grpc.framework.interfaces.face.face.RemoteShutdownError	crash	breaks	equal	inherited
+httpx.CloseError	ok	equal		inherited
+httpx.ConnectError	ok	equal		inherited
+httpx.ConnectTimeout	ok	equal		inherited
+httpx.CookieConflict	ok	equal		
+httpx.DecodingError	ok	equal		inherited
+httpx.HTTPError	ok	equal		
+httpx.HTTPStatusError	crash	breaks	equal	flagged
+httpx.InvalidURL	ok	equal		
+httpx.LocalProtocolError	ok	equal		inherited
+httpx.NetworkError	ok	equal		inherited
+httpx.PoolTimeout	ok	equal		inherited
+httpx.ProtocolError	ok	equal		inherited
+httpx.ProxyError	ok	equal		inherited
+httpx.ReadError	ok	equal		inherited
+httpx.ReadTimeout	ok	equal		inherited
+httpx.RemoteProtocolError	ok	equal		inherited
+httpx.RequestError	ok	equal		flagged
+httpx.RequestNotRead	crash	breaks	equal	
+httpx.ResponseNotRead	crash	breaks	equal	
+httpx.StreamClosed	crash	breaks	equal	
+httpx.StreamConsumed	crash	breaks	equal	
+httpx.StreamError	ok	equal		
+httpx.TimeoutException	ok	equal		inherited
+httpx.TooManyRedirects	ok	equal		inherited
+httpx.TransportError	ok	equal		inherited
+httpx.UnsupportedProtocol	ok	equal		inherited
+httpx.WriteError	ok	equal		inherited
+httpx.WriteTimeout	ok	equal		inherited
+huggingface_hub._bucket_live_follow.BucketEventsUnavailable	ok	equal		
+huggingface_hub._dataset_viewer._DuckDBError	ok	equal		
+huggingface_hub.cli.extensions._GitHubRateLimitError	ok	equal		
+huggingface_hub.errors.BadRequestError	ok	equal		inherited
+huggingface_hub.errors.BucketBatchError	ok	equal		inherited
+huggingface_hub.errors.BucketNotFoundError	ok	equal		inherited
+huggingface_hub.errors.CLIError	ok	equal		
+huggingface_hub.errors.CLIExtensionInstallError	ok	equal		
+huggingface_hub.errors.CacheNotFound	crash	breaks	equal	flagged
+huggingface_hub.errors.CachedRepoTreeNotFoundError	ok	equal		
+huggingface_hub.errors.ConfirmationError	ok	equal		
+huggingface_hub.errors.CorruptedCacheException	ok	equal		
+huggingface_hub.errors.DDUFCorruptedFileError	ok	equal		
+huggingface_hub.errors.DDUFError	ok	equal		
+huggingface_hub.errors.DDUFExportError	ok	equal		
+huggingface_hub.errors.DDUFInvalidEntryNameError	ok	equal		
+huggingface_hub.errors.DeviceCodeError	ok	equal		flagged
+huggingface_hub.errors.DisabledRepoError	ok	equal		inherited
+huggingface_hub.errors.DryRunError	ok	equal		
+huggingface_hub.errors.EgressLimitError	ok	equal		inherited
+huggingface_hub.errors.EntryNotFoundError	ok	equal		
+huggingface_hub.errors.FileDuplicationError	ok	equal		
+huggingface_hub.errors.FileMetadataError	ok	equal		
+huggingface_hub.errors.GatedRepoError	ok	equal		inherited
+huggingface_hub.errors.GenerationError	ok	equal		
+huggingface_hub.errors.HFValidationError	ok	equal		
+huggingface_hub.errors.HfHubHTTPError	ok	equal		flagged
+huggingface_hub.errors.HfUriError	crash	breaks	equal	flagged
+huggingface_hub.errors.IncompleteGenerationError	ok	equal		
+huggingface_hub.errors.IncompleteSnapshotError	crash	breaks		flagged
+huggingface_hub.errors.InferenceEndpointError	ok	equal		
+huggingface_hub.errors.InferenceEndpointTimeoutError	ok	equal		
+huggingface_hub.errors.InferenceTimeoutError	ok	equal		
+huggingface_hub.errors.JobNotFoundError	ok	equal		inherited
+huggingface_hub.errors.LocalEntryNotFoundError	ok	equal		
+huggingface_hub.errors.LocalTokenNotFoundError	ok	equal		
+huggingface_hub.errors.NotASafetensorsRepoError	ok	equal		
+huggingface_hub.errors.OIDCError	ok	equal		
+huggingface_hub.errors.OfflineModeIsEnabled	ok	equal		
+huggingface_hub.errors.OverloadedError	ok	equal		
+huggingface_hub.errors.RemoteEntryNotFoundError	ok	equal		inherited
+huggingface_hub.errors.RepositoryNotFoundError	ok	equal		inherited
+huggingface_hub.errors.RevisionNotFoundError	ok	equal		inherited
+huggingface_hub.errors.RevisionResolutionError	ok	equal		
+huggingface_hub.errors.SafetensorsParsingError	ok	equal		
+huggingface_hub.errors.SandboxCommandError	crash	breaks	equal	flagged
+huggingface_hub.errors.SandboxError	ok	equal		flagged
+huggingface_hub.errors.StrictDataclassClassValidationError	crash	breaks	equal	flagged
+huggingface_hub.errors.StrictDataclassDefinitionError	ok	equal		
+huggingface_hub.errors.StrictDataclassError	ok	equal		
+huggingface_hub.errors.StrictDataclassFieldValidationError	crash	breaks	equal	flagged
+huggingface_hub.errors.TextGenerationError	ok	equal		
+huggingface_hub.errors.UnknownError	ok	equal		
+huggingface_hub.errors.ValidationError	ok	equal		
+huggingface_hub.errors.XetDownloadError	ok	equal		
+instructor.cache._disk.UnsafeCacheEntry	ok	equal		
+instructor.v2.core.errors.AsyncValidationError	ok	equal		flagged
+instructor.v2.core.errors.ClientError	ok	equal		
+instructor.v2.core.errors.ConfigurationError	ok	equal		
+instructor.v2.core.errors.IncompleteOutputException	ok	equal		flagged
+instructor.v2.core.errors.InstructorError	ok	equal		
+instructor.v2.core.errors.InstructorRetryException	ok	equal		flagged
+instructor.v2.core.errors.ModeError	ok	equal		flagged
+instructor.v2.core.errors.MultimodalError	ok	equal		flagged
+instructor.v2.core.errors.ProviderError	ok	equal		flagged
+instructor.v2.core.errors.ResponseParsingError	ok	equal		flagged
+instructor.v2.core.errors.TokenBudgetError	ok	equal		flagged
+instructor.v2.core.errors.TokenBudgetExceeded	ok	equal		inherited
+instructor.v2.core.errors.TokenUsageUnavailableError	ok	equal		inherited
+instructor.v2.core.errors.ValidationError	ok	equal		
+instructor.v2.core.exceptions.RegistryError	ok	equal		
+instructor.v2.core.exceptions.ValidationContextError	ok	equal		
+instructor.v2.core.remote.RemoteFetchError	ok	equal		
+jinja2.compiler.CompilerExit	ok	equal		
+jinja2.compiler.VisitorExit	ok	equal		
+jinja2.exceptions.FilterArgumentError	ok	equal		
+jinja2.exceptions.SecurityError	ok	equal		
+jinja2.exceptions.TemplateAssertionError	ok	equal		
+jinja2.exceptions.TemplateError	ok	equal		
+jinja2.exceptions.TemplateNotFound	ok	equal		flagged
+jinja2.exceptions.TemplateRuntimeError	ok	equal		
+jinja2.exceptions.TemplateSyntaxError	ok	equal		
+jinja2.exceptions.TemplatesNotFound	crash	breaks	equal	
+jinja2.exceptions.UndefinedError	ok	equal		
+jinja2.nodes.Impossible	ok	equal		
+jsonschema.cli._CannotLoadFile	ok	equal		
+jsonschema.exceptions.FormatError	ok	equal		
+jsonschema.exceptions.SchemaError	changed	changed		inherited
+jsonschema.exceptions.UndefinedTypeCheck	ok	equal		flagged
+jsonschema.exceptions.UnknownType	ok	equal		flagged
+jsonschema.exceptions.ValidationError	changed	changed		inherited
+jsonschema.exceptions._Error	changed	changed		flagged
+jsonschema.exceptions._RefResolutionError	ok	equal		
+jsonschema.exceptions._WrappedReferencingError	ok	equal		flagged
+jwt.exceptions.DecodeError	ok	equal		
+jwt.exceptions.ExpiredSignatureError	ok	equal		
+jwt.exceptions.ImmatureSignatureError	ok	equal		
+jwt.exceptions.InvalidAlgorithmError	ok	equal		
+jwt.exceptions.InvalidAudienceError	ok	equal		
+jwt.exceptions.InvalidIssuedAtError	ok	equal		
+jwt.exceptions.InvalidIssuerError	ok	equal		
+jwt.exceptions.InvalidJTIError	ok	equal		
+jwt.exceptions.InvalidKeyError	ok	equal		
+jwt.exceptions.InvalidSignatureError	ok	equal		
+jwt.exceptions.InvalidSubjectError	ok	equal		
+jwt.exceptions.InvalidTokenError	ok	equal		
+jwt.exceptions.MissingCryptographyError	ok	equal		
+jwt.exceptions.MissingRequiredClaimError	ok	equal		flagged
+jwt.exceptions.PyJWKClientConnectionError	ok	equal		
+jwt.exceptions.PyJWKClientError	ok	equal		
+jwt.exceptions.PyJWKError	ok	equal		
+jwt.exceptions.PyJWKSetError	ok	equal		
+jwt.exceptions.PyJWTError	ok	equal		
+jwt.warnings.InsecureKeyLengthWarning	ok	equal		
+jwt.warnings.RemovedInPyjwt3Warning	ok	equal		
+kombu.asynchronous.aws.ext.BotoCoreError	ok	equal		
+kombu.asynchronous.hub.Stop	ok	equal		
+kombu.exceptions.BatchPublishError	ok	equal		
+kombu.exceptions.ChannelLimitExceeded	ok	equal		
+kombu.exceptions.ConnectionLimitExceeded	ok	equal		
+kombu.exceptions.ContentDisallowed	ok	equal		
+kombu.exceptions.DecodeError	ok	equal		
+kombu.exceptions.EncodeError	ok	equal		
+kombu.exceptions.HttpError	ok	equal		
+kombu.exceptions.InconsistencyError	ok	equal		
+kombu.exceptions.KombuError	ok	equal		
+kombu.exceptions.LimitExceeded	ok	equal		
+kombu.exceptions.MessageStateError	ok	equal		
+kombu.exceptions.NotBoundError	ok	equal		
+kombu.exceptions.OperationalError	ok	equal		
+kombu.exceptions.SerializationError	ok	equal		
+kombu.exceptions.SerializerNotInstalled	ok	equal		
+kombu.exceptions.VersionMismatch	ok	equal		
+kombu.matcher.MatcherNotInstalled	ok	equal		
+kombu.transport.SQS.exceptions.AccessDeniedQueueException	ok	equal		
+kombu.transport.SQS.exceptions.DoesNotExistQueueException	ok	equal		
+kombu.transport.SQS.exceptions.InvalidQueueException	ok	equal		
+kombu.transport.SQS.exceptions.UnableToSubscribeQueueToTopicException	ok	equal		
+kombu.transport.SQS.exceptions.UnableToUnsubscribeQueueFromTopicException	ok	equal		
+kombu.transport.SQS.exceptions.UndefinedExchangeException	ok	equal		
+kombu.transport.SQS.exceptions.UndefinedQueueException	ok	equal		
+kombu.transport.consul.LockError	ok	equal		
+kombu.transport.qpid.AuthenticationFailure	ok	equal		
+kombu.transport.redis.MutexHeld	ok	equal		
+kombu.transport.virtual.base.NotEquivalentError	ok	equal		
+kombu.transport.virtual.base.UndeliverableWarning	ok	equal		
+kubernetes.aio.client.exceptions.ApiAttributeError	ok	equal		flagged
+kubernetes.aio.client.exceptions.ApiException	ok	equal		flagged
+kubernetes.aio.client.exceptions.ApiKeyError	ok	equal		flagged
+kubernetes.aio.client.exceptions.ApiTypeError	ok	equal		flagged
+kubernetes.aio.client.exceptions.ApiValueError	ok	equal		flagged
+kubernetes.aio.client.exceptions.BadRequestException	ok	equal		inherited
+kubernetes.aio.client.exceptions.ConflictException	ok	equal		inherited
+kubernetes.aio.client.exceptions.ForbiddenException	ok	equal		inherited
+kubernetes.aio.client.exceptions.NotFoundException	ok	equal		inherited
+kubernetes.aio.client.exceptions.OpenApiException	ok	equal		
+kubernetes.aio.client.exceptions.ServiceException	ok	equal		inherited
+kubernetes.aio.client.exceptions.UnauthorizedException	ok	equal		inherited
+kubernetes.aio.client.exceptions.UnprocessableEntityException	ok	equal		inherited
+kubernetes.aio.config.config_exception.ConfigException	ok	equal		
+kubernetes.aio.dynamic.client.VersionNotSupportedError	ok	equal		
+kubernetes.aio.dynamic.exceptions.BadRequestError	ok	equal		inherited
+kubernetes.aio.dynamic.exceptions.ConflictError	ok	equal		inherited
+kubernetes.aio.dynamic.exceptions.DynamicApiError	ok	equal		flagged
+kubernetes.aio.dynamic.exceptions.ForbiddenError	ok	equal		inherited
+kubernetes.aio.dynamic.exceptions.GoneError	ok	equal		inherited
+kubernetes.aio.dynamic.exceptions.InternalServerError	ok	equal		inherited
+kubernetes.aio.dynamic.exceptions.KubernetesValidateMissing	ok	equal		
+kubernetes.aio.dynamic.exceptions.MethodNotAllowedError	ok	equal		inherited
+kubernetes.aio.dynamic.exceptions.NotFoundError	ok	equal		inherited
+kubernetes.aio.dynamic.exceptions.ResourceNotFoundError	ok	equal		
+kubernetes.aio.dynamic.exceptions.ResourceNotUniqueError	ok	equal		
+kubernetes.aio.dynamic.exceptions.ServerTimeoutError	ok	equal		inherited
+kubernetes.aio.dynamic.exceptions.ServiceUnavailableError	ok	equal		inherited
+kubernetes.aio.dynamic.exceptions.TooManyRequestsError	ok	equal		inherited
+kubernetes.aio.dynamic.exceptions.UnauthorizedError	ok	equal		inherited
+kubernetes.aio.dynamic.exceptions.UnprocessibleEntityError	ok	equal		inherited
+kubernetes.aio.utils.create_from_yaml.FailToCreateError	ok	equal		flagged
+kubernetes.client.exceptions.ApiAttributeError	ok	equal		flagged
+kubernetes.client.exceptions.ApiException	ok	equal		flagged
+kubernetes.client.exceptions.ApiKeyError	ok	equal		flagged
+kubernetes.client.exceptions.ApiTypeError	ok	equal		flagged
+kubernetes.client.exceptions.ApiValueError	ok	equal		flagged
+kubernetes.client.exceptions.BadRequestException	ok	equal		inherited
+kubernetes.client.exceptions.ConflictException	ok	equal		inherited
+kubernetes.client.exceptions.ForbiddenException	ok	equal		inherited
+kubernetes.client.exceptions.NotFoundException	ok	equal		inherited
+kubernetes.client.exceptions.OpenApiException	ok	equal		
+kubernetes.client.exceptions.ServiceException	ok	equal		inherited
+kubernetes.client.exceptions.UnauthorizedException	ok	equal		inherited
+kubernetes.client.exceptions.UnprocessableEntityException	ok	equal		inherited
+kubernetes.config.config_exception.ConfigException	ok	equal		
+kubernetes.dynamic.client.VersionNotSupportedError	ok	equal		
+kubernetes.dynamic.exceptions.BadRequestError	ok	equal		inherited
+kubernetes.dynamic.exceptions.ConflictError	ok	equal		inherited
+kubernetes.dynamic.exceptions.DynamicApiError	ok	equal		flagged
+kubernetes.dynamic.exceptions.ForbiddenError	ok	equal		inherited
+kubernetes.dynamic.exceptions.GoneError	ok	equal		inherited
+kubernetes.dynamic.exceptions.InternalServerError	ok	equal		inherited
+kubernetes.dynamic.exceptions.KubernetesValidateMissing	ok	equal		
+kubernetes.dynamic.exceptions.MethodNotAllowedError	ok	equal		inherited
+kubernetes.dynamic.exceptions.NotFoundError	ok	equal		inherited
+kubernetes.dynamic.exceptions.ResourceNotFoundError	ok	equal		
+kubernetes.dynamic.exceptions.ResourceNotUniqueError	ok	equal		
+kubernetes.dynamic.exceptions.ServerTimeoutError	ok	equal		inherited
+kubernetes.dynamic.exceptions.ServiceUnavailableError	ok	equal		inherited
+kubernetes.dynamic.exceptions.TooManyRequestsError	ok	equal		inherited
+kubernetes.dynamic.exceptions.UnauthorizedError	ok	equal		inherited
+kubernetes.dynamic.exceptions.UnprocessibleEntityError	ok	equal		inherited
+kubernetes.utils.create_from_yaml.FailToCreateError	ok	equal		flagged
+langchain_core._api.beta_decorator.LangChainBetaWarning	ok	equal		
+langchain_core._api.deprecation.LangChainDeprecationWarning	ok	equal		
+langchain_core._api.deprecation.LangChainPendingDeprecationWarning	ok	equal		
+langchain_core._security._exceptions.SSRFBlockedError	changed	changed		
+langchain_core.exceptions.ContextOverflowError	ok	equal		
+langchain_core.exceptions.ExpectedCancellation	ok	equal		
+langchain_core.exceptions.IncompleteStreamError	ok	equal		flagged
+langchain_core.exceptions.LangChainException	ok	equal		
+langchain_core.exceptions.ModelAPIError	ok	equal		
+langchain_core.exceptions.ModelAuthenticationError	ok	equal		
+langchain_core.exceptions.ModelConnectionError	ok	equal		
+langchain_core.exceptions.ModelError	ok	equal		
+langchain_core.exceptions.ModelInvalidRequestError	ok	equal		
+langchain_core.exceptions.ModelNotFoundError	ok	equal		
+langchain_core.exceptions.ModelPermissionDeniedError	ok	equal		
+langchain_core.exceptions.ModelRateLimitError	ok	equal		
+langchain_core.exceptions.ModelRefusalError	ok	equal		flagged
+langchain_core.exceptions.ModelTimeoutError	ok	equal		
+langchain_core.exceptions.OutputParserException	changed	changed		flagged
+langchain_core.exceptions.TracerException	ok	equal		
+langchain_core.indexing.api.IndexingException	ok	equal		
+langchain_core.language_models.fake.FakeListLLMError	ok	equal		
+langchain_core.language_models.fake_chat_models.FakeListChatModelError	ok	equal		
+langchain_core.stores.InvalidKeyException	ok	equal		
+langchain_core.tools.base.SchemaAnnotationError	ok	equal		
+langchain_core.tools.base.ToolException	ok	equal		
+langchain_core.utils.mustache.ChevronError	ok	equal		
+marshmallow.exceptions.MarshmallowError	ok	equal		
+marshmallow.exceptions.RegistryError	ok	equal		
+marshmallow.exceptions.StringNotCollectionError	ok	equal		
+marshmallow.exceptions.ValidationError	ok	equal		flagged
+marshmallow.exceptions._FieldInstanceResolutionError	ok	equal		
+mistralai.client._hooks.service_account_auth.ServiceAccountTokenError	ok	equal		
+mistralai.client.errors.connectorerrorresponse.ConnectorErrorResponse	ok	equal		
+mistralai.client.errors.create_index_v1_context_search_indexes_postop.UnprocessableEntity	ok	equal		
+mistralai.client.errors.documentnotfoundresponse_error.DocumentNotFoundResponseError	ok	equal		
+mistralai.client.errors.httpvalidationerror.HTTPValidationError	ok	equal		
+mistralai.client.errors.indexnotfoundresponse_error.IndexNotFoundResponseError	ok	equal		
+mistralai.client.errors.indexrefusedresponse_error.IndexRefusedResponseError	ok	equal		
+mistralai.client.errors.mistralerror.MistralError	ok	equal		flagged
+mistralai.client.errors.no_response_error.NoResponseError	ok	equal		
+mistralai.client.errors.observabilityerror.ObservabilityError	ok	equal		
+mistralai.client.errors.responsevalidationerror.ResponseValidationError	ok	equal		flagged
+mistralai.client.errors.sdkerror.SDKError	ok	equal		
+mistralai.client.errors.update_document_v1_context_search_indexes_index_name_documents_document_id_patchop.Response404UpdateDocumentV1ContextSearchIndexesIndexNameDocumentsDocumentIDPatch	ok	equal		
+mistralai.client.utils.retries.PermanentError	ok	equal		flagged
+mistralai.client.utils.retries.TemporaryError	ok	equal		flagged
+mistralai.extra.batch.client.BatchError	crash	breaks	equal	
+mistralai.extra.connectors_gateway_errors.ConnectorsGatewayError	crash	breaks	equal	flagged
+mistralai.extra.exceptions.DeferredToolCallsException	crash	breaks	equal	flagged
+mistralai.extra.exceptions.MCPAuthException	ok	equal		
+mistralai.extra.exceptions.MCPException	ok	equal		
+mistralai.extra.exceptions.MistralClientException	ok	equal		
+mistralai.extra.exceptions.RealtimeSpeechException	ok	equal		flagged
+mistralai.extra.exceptions.RealtimeSpeechWSError	ok	equal		flagged
+mistralai.extra.exceptions.RealtimeTranscriptionException	ok	equal		flagged
+mistralai.extra.exceptions.RealtimeTranscriptionWSError	ok	equal		flagged
+mistralai.extra.exceptions.RunException	ok	equal		
+mistralai.extra.exceptions.StreamDisconnectedError	crash	breaks	equal	flagged
+mistralai.extra.exceptions.WorkflowPayloadCompressionException	ok	equal		
+mistralai.extra.exceptions.WorkflowPayloadEncryptionException	ok	equal		
+mistralai.extra.exceptions.WorkflowPayloadOffloadingException	ok	equal		
+mistralai.extra.observability.otel.TracingErrors	not checked	not built		
+mistralai.extra.observability.telemetry.TelemetryConfigurationError	ok	equal		
+mistralai.extra.voice_agents.errors.VoiceAgentConfigurationError	ok	equal		
+mistralai.extra.voice_agents.errors.VoiceAgentConnectionError	ok	equal		flagged
+mistralai.extra.voice_agents.errors.VoiceAgentDependencyError	ok	equal		
+mistralai.extra.voice_agents.errors.VoiceAgentError	ok	equal		
+mistralai.extra.workflows.encoding.storage.blob_storage.BlobNotFoundError	ok	equal		
+msgspec.DecodeError	ok	equal		
+msgspec.EncodeError	ok	equal		
+msgspec.MsgspecError	ok	equal		
+msgspec.ValidationError	ok	equal		
+mypy.applytype.PolyTranslationError	ok	equal		
+mypy.build.ModuleNotFound	not checked	not built		flagged
+mypy.checkexpr.Finished	ok	equal		
+mypy.checkexpr.TooManyUnions	ok	equal		
+mypy.config_parser.ConfigTOMLValueError	ok	equal		
+mypy.config_parser.VersionTypeError	not checked	not built		flagged
+mypy.errors.CompileError	not checked	not built		flagged
+mypy.exprtotype.TypeTranslationError	ok	equal		
+mypy.find_sources.InvalidSourceList	ok	equal		
+mypy.ipc.BadStatus	ok	equal		
+mypy.ipc.IPCException	ok	equal		
+mypy.main.PythonExecutableInferenceError	ok	equal		
+mypy.moduleinspect.InspectError	ok	equal		
+mypy.mro.MroError	ok	equal		
+mypy.stubtest.StubtestFailure	ok	equal		
+mypy.stubutil.CantImport	ok	equal		flagged
+mypy.suggestions.SuggestionFailure	ok	equal		
+mypy.util.DecodeError	ok	equal		
+optuna.artifacts.exceptions.ArtifactNotFound	ok	equal		
+optuna.exceptions.CLIUsageError	ok	equal		
+optuna.exceptions.DuplicatedStudyError	ok	equal		
+optuna.exceptions.ExperimentalWarning	ok	equal		
+optuna.exceptions.OptunaError	ok	equal		
+optuna.exceptions.StorageInternalError	ok	equal		
+optuna.exceptions.TrialPruned	ok	equal		
+optuna.exceptions.UpdateFinishedTrialError	ok	equal		
+paramiko.auth_strategy.AuthFailure	ok	equal		flagged
+paramiko.ber.BERException	ok	equal		
+paramiko.buffered_pipe.PipeTimeout	ok	equal		
+paramiko.hostkeys.InvalidHostKey	ok	equal		flagged
+paramiko.packet.NeedRekeyException	ok	equal		
+paramiko.pkey.UnknownKeyType	ok	equal		flagged
+paramiko.sftp.SFTPError	ok	equal		
+paramiko.ssh_exception.AuthenticationException	ok	equal		
+paramiko.ssh_exception.BadAuthenticationType	ok	equal		
+paramiko.ssh_exception.BadHostKeyException	ok	equal		
+paramiko.ssh_exception.ChannelException	ok	equal		
+paramiko.ssh_exception.ConfigParseError	ok	equal		
+paramiko.ssh_exception.CouldNotCanonicalize	ok	equal		
+paramiko.ssh_exception.IncompatiblePeer	ok	equal		
+paramiko.ssh_exception.MessageOrderError	ok	equal		
+paramiko.ssh_exception.NoValidConnectionsError	not checked	not built		
+paramiko.ssh_exception.PartialAuthentication	ok	equal		
+paramiko.ssh_exception.PasswordRequiredException	ok	equal		
+paramiko.ssh_exception.ProxyCommandFailure	ok	equal		
+paramiko.ssh_exception.SSHException	ok	equal		
+paramiko.ssh_exception.UnableToAuthenticate	ok	equal		
+pydantic._internal._discriminated_union.MissingDefinitionForUnionRef	changed	changed		
+pydantic._internal._generate_schema.InvalidSchemaError	ok	equal		
+pydantic.errors.PydanticForbiddenQualifier	ok	equal		flagged
+pydantic.errors.PydanticImportError	ok	equal		
+pydantic.errors.PydanticInvalidForJsonSchema	ok	equal		
+pydantic.errors.PydanticSchemaGenerationError	ok	equal		
+pydantic.errors.PydanticUndefinedAnnotation	ok	equal		flagged
+pydantic.errors.PydanticUserError	crash	breaks	equal	
+pydantic.json_schema.PydanticJsonSchemaWarning	ok	equal		
+pydantic.v1.env_settings.SettingsError	ok	equal		
+pydantic.v1.error_wrappers.ValidationError	not checked	not built		flagged
+pydantic.v1.errors.AnyStrMaxLengthError	ok	equal		flagged
+pydantic.v1.errors.AnyStrMinLengthError	ok	equal		flagged
+pydantic.v1.errors.ArbitraryTypeError	ok	equal		flagged
+pydantic.v1.errors.BoolError	ok	equal		
+pydantic.v1.errors.BytesError	ok	equal		
+pydantic.v1.errors.CallableError	ok	equal		
+pydantic.v1.errors.ClassError	ok	equal		
+pydantic.v1.errors.ColorError	ok	equal		
+pydantic.v1.errors.ConfigError	ok	equal		
+pydantic.v1.errors.DataclassTypeError	ok	equal		
+pydantic.v1.errors.DateError	ok	equal		
+pydantic.v1.errors.DateNotInTheFutureError	ok	equal		
+pydantic.v1.errors.DateNotInThePastError	ok	equal		
+pydantic.v1.errors.DateTimeError	ok	equal		
+pydantic.v1.errors.DecimalError	ok	equal		
+pydantic.v1.errors.DecimalIsNotFiniteError	ok	equal		
+pydantic.v1.errors.DecimalMaxDigitsError	ok	equal		flagged
+pydantic.v1.errors.DecimalMaxPlacesError	ok	equal		flagged
+pydantic.v1.errors.DecimalWholeDigitsError	ok	equal		flagged
+pydantic.v1.errors.DequeError	ok	equal		
+pydantic.v1.errors.DictError	ok	equal		
+pydantic.v1.errors.DurationError	ok	equal		
+pydantic.v1.errors.EmailError	ok	equal		
+pydantic.v1.errors.EnumError	ok	equal		
+pydantic.v1.errors.EnumMemberError	not checked	not built		
+pydantic.v1.errors.ExtraError	ok	equal		
+pydantic.v1.errors.FloatError	ok	equal		
+pydantic.v1.errors.FrozenSetError	ok	equal		
+pydantic.v1.errors.FrozenSetMaxLengthError	ok	equal		flagged
+pydantic.v1.errors.FrozenSetMinLengthError	ok	equal		flagged
+pydantic.v1.errors.HashableError	ok	equal		
+pydantic.v1.errors.IPv4AddressError	ok	equal		
+pydantic.v1.errors.IPv4InterfaceError	ok	equal		
+pydantic.v1.errors.IPv4NetworkError	ok	equal		
+pydantic.v1.errors.IPv6AddressError	ok	equal		
+pydantic.v1.errors.IPv6InterfaceError	ok	equal		
+pydantic.v1.errors.IPv6NetworkError	ok	equal		
+pydantic.v1.errors.IPvAnyAddressError	ok	equal		
+pydantic.v1.errors.IPvAnyInterfaceError	ok	equal		
+pydantic.v1.errors.IPvAnyNetworkError	ok	equal		
+pydantic.v1.errors.IntEnumError	ok	equal		
+pydantic.v1.errors.IntegerError	ok	equal		
+pydantic.v1.errors.InvalidByteSize	ok	equal		
+pydantic.v1.errors.InvalidByteSizeUnit	ok	equal		
+pydantic.v1.errors.InvalidDiscriminator	changed	changed		flagged
+pydantic.v1.errors.InvalidLengthForBrand	ok	equal		
+pydantic.v1.errors.IterableError	ok	equal		
+pydantic.v1.errors.JsonError	ok	equal		
+pydantic.v1.errors.JsonTypeError	ok	equal		
+pydantic.v1.errors.ListError	ok	equal		
+pydantic.v1.errors.ListMaxLengthError	ok	equal		flagged
+pydantic.v1.errors.ListMinLengthError	ok	equal		flagged
+pydantic.v1.errors.ListUniqueItemsError	ok	equal		
+pydantic.v1.errors.LuhnValidationError	ok	equal		
+pydantic.v1.errors.MissingDiscriminator	ok	equal		
+pydantic.v1.errors.MissingError	ok	equal		
+pydantic.v1.errors.NoneIsAllowedError	ok	equal		
+pydantic.v1.errors.NoneIsNotAllowedError	ok	equal		
+pydantic.v1.errors.NotDigitError	ok	equal		
+pydantic.v1.errors.NotNoneError	ok	equal		
+pydantic.v1.errors.NumberNotFiniteError	ok	equal		
+pydantic.v1.errors.NumberNotGeError	ok	equal		inherited
+pydantic.v1.errors.NumberNotGtError	ok	equal		inherited
+pydantic.v1.errors.NumberNotLeError	ok	equal		inherited
+pydantic.v1.errors.NumberNotLtError	ok	equal		inherited
+pydantic.v1.errors.NumberNotMultipleError	ok	equal		flagged
+pydantic.v1.errors.PathError	ok	equal		
+pydantic.v1.errors.PathNotADirectoryError	ok	equal		inherited
+pydantic.v1.errors.PathNotAFileError	ok	equal		inherited
+pydantic.v1.errors.PathNotExistsError	ok	equal		inherited
+pydantic.v1.errors.PatternError	ok	equal		
+pydantic.v1.errors.PyObjectError	ok	equal		
+pydantic.v1.errors.PydanticTypeError	not checked	not built		
+pydantic.v1.errors.PydanticValueError	not checked	not built		
+pydantic.v1.errors.SequenceError	ok	equal		
+pydantic.v1.errors.SetError	ok	equal		
+pydantic.v1.errors.SetMaxLengthError	ok	equal		flagged
+pydantic.v1.errors.SetMinLengthError	ok	equal		flagged
+pydantic.v1.errors.StrError	ok	equal		
+pydantic.v1.errors.StrRegexError	ok	equal		flagged
+pydantic.v1.errors.StrictBoolError	ok	equal		
+pydantic.v1.errors.SubclassError	ok	equal		flagged
+pydantic.v1.errors.TimeError	ok	equal		
+pydantic.v1.errors.TupleError	ok	equal		
+pydantic.v1.errors.TupleLengthError	ok	equal		flagged
+pydantic.v1.errors.UUIDError	ok	equal		
+pydantic.v1.errors.UUIDVersionError	ok	equal		flagged
+pydantic.v1.errors.UrlError	not checked	not built		
+pydantic.v1.errors.UrlExtraError	ok	equal		
+pydantic.v1.errors.UrlHostError	ok	equal		
+pydantic.v1.errors.UrlHostTldError	ok	equal		
+pydantic.v1.errors.UrlPortError	ok	equal		
+pydantic.v1.errors.UrlSchemeError	ok	equal		
+pydantic.v1.errors.UrlSchemePermittedError	ok	equal		flagged
+pydantic.v1.errors.UrlUserInfoError	ok	equal		
+pydantic.v1.errors.WrongConstantError	not checked	not built		
+pydantic.v1.errors._NumberBoundError	not checked	not built		flagged
+pydantic.v1.errors._PathValueError	not checked	not built		flagged
+pydantic.v1.schema.SkipField	ok	equal		flagged
+pydantic.warnings.ArbitraryTypeWarning	ok	equal		
+pydantic.warnings.CoreSchemaGenerationWarning	ok	equal		
+pydantic.warnings.GenericBeforeBaseModelWarning	ok	equal		
+pydantic.warnings.PydanticDeprecatedSince20	ok	equal		
+pydantic.warnings.PydanticDeprecatedSince210	ok	equal		
+pydantic.warnings.PydanticDeprecatedSince211	ok	equal		
+pydantic.warnings.PydanticDeprecatedSince212	ok	equal		
+pydantic.warnings.PydanticDeprecatedSince214	ok	equal		
+pydantic.warnings.PydanticDeprecatedSince26	ok	equal		
+pydantic.warnings.PydanticDeprecatedSince29	ok	equal		
+pydantic.warnings.PydanticDeprecationWarning	crash	breaks	equal	flagged
+pydantic.warnings.PydanticExperimentalWarning	ok	equal		
+pydantic.warnings.TypedDictExtraConfigWarning	ok	equal		
+pydantic.warnings.UnsupportedFieldAttributeWarning	ok	equal		
+pymongo.errors.AutoReconnect	ok	equal		
+pymongo.errors.BulkWriteError	ok	equal		
+pymongo.errors.ClientBulkWriteException	crash	breaks	equal	
+pymongo.errors.CollectionInvalid	ok	equal		inherited
+pymongo.errors.ConfigurationError	ok	equal		inherited
+pymongo.errors.ConnectionFailure	ok	equal		inherited
+pymongo.errors.CursorNotFound	ok	equal		inherited
+pymongo.errors.DocumentTooLarge	ok	equal		
+pymongo.errors.DuplicateKeyError	ok	equal		inherited
+pymongo.errors.EncryptedCollectionError	crash	breaks	equal	flagged
+pymongo.errors.EncryptionError	ok	equal		
+pymongo.errors.ExecutionTimeout	ok	equal		inherited
+pymongo.errors.InvalidName	ok	equal		inherited
+pymongo.errors.InvalidOperation	ok	equal		inherited
+pymongo.errors.InvalidURI	ok	equal		inherited
+pymongo.errors.NetworkTimeout	ok	equal		
+pymongo.errors.NotPrimaryError	ok	equal		flagged
+pymongo.errors.OperationFailure	ok	equal		flagged
+pymongo.errors.ProtocolError	ok	equal		inherited
+pymongo.errors.PyMongoError	ok	equal		flagged
+pymongo.errors.ServerSelectionTimeoutError	ok	equal		
+pymongo.errors.WTimeoutError	ok	equal		inherited
+pymongo.errors.WaitQueueTimeoutError	ok	equal		inherited
+pymongo.errors.WriteConcernError	ok	equal		inherited
+pymongo.errors.WriteError	ok	equal		inherited
+pymongo.errors._OperationCancelled	ok	equal		
+pymongo.pool_shared._PoolClosedError	ok	equal		inherited
+qdrant_client.common.client_exceptions.QdrantException	ok	equal		
+qdrant_client.common.client_exceptions.ResourceExhaustedResponse	ok	equal		
+qdrant_client.http.exceptions.ApiException	ok	equal		
+qdrant_client.http.exceptions.ResponseHandlingException	ok	equal		
+qdrant_client.http.exceptions.UnexpectedResponse	ok	equal		
+qdrant_client.local.local_collection.QueryError	ok	equal		flagged
+requests.cookies.CookieConflictError	ok	equal		
+requests.exceptions.ChunkedEncodingError	ok	equal		inherited
+requests.exceptions.ConnectTimeout	ok	equal		inherited
+requests.exceptions.ConnectionError	ok	equal		inherited
+requests.exceptions.ContentDecodingError	ok	equal		inherited
+requests.exceptions.FileModeWarning	ok	equal		
+requests.exceptions.HTTPError	ok	equal		inherited
+requests.exceptions.InvalidHeader	ok	equal		inherited
+requests.exceptions.InvalidJSONError	ok	equal		inherited
+requests.exceptions.InvalidProxyURL	ok	equal		inherited
+requests.exceptions.InvalidSchema	ok	equal		inherited
+requests.exceptions.InvalidURL	ok	equal		inherited
+requests.exceptions.JSONDecodeError	ok	equal		flagged
+requests.exceptions.MissingSchema	ok	equal		inherited
+requests.exceptions.ProxyError	ok	equal		inherited
+requests.exceptions.ReadTimeout	ok	equal		inherited
+requests.exceptions.RequestException	ok	equal		flagged
+requests.exceptions.RequestsDependencyWarning	ok	equal		
+requests.exceptions.RequestsWarning	ok	equal		
+requests.exceptions.RetryError	ok	equal		inherited
+requests.exceptions.SSLError	ok	equal		inherited
+requests.exceptions.StreamConsumedError	ok	equal		inherited
+requests.exceptions.Timeout	ok	equal		inherited
+requests.exceptions.TooManyRedirects	ok	equal		inherited
+requests.exceptions.URLRequired	ok	equal		inherited
+requests.exceptions.UnrewindableBodyError	ok	equal		inherited
+slack_sdk.errors.BotUserAccessError	ok	equal		
+slack_sdk.errors.SlackApiError	crash	breaks	equal	flagged
+slack_sdk.errors.SlackClientConfigurationError	ok	equal		
+slack_sdk.errors.SlackClientError	ok	equal		
+slack_sdk.errors.SlackClientNotConnectedError	ok	equal		
+slack_sdk.errors.SlackObjectFormationError	ok	equal		
+slack_sdk.errors.SlackRequestError	ok	equal		
+slack_sdk.errors.SlackTokenRotationError	ok	equal		flagged
+sqlfluff.api.simple.APIParsingError	changed	changed		
+sqlfluff.core.errors.SQLBaseError	ok	equal		
+sqlfluff.core.errors.SQLFluffSkipFile	ok	equal		
+sqlfluff.core.errors.SQLFluffUserError	ok	equal		
+sqlfluff.core.errors.SQLLexError	ok	equal		
+sqlfluff.core.errors.SQLLintError	not checked	not built		flagged
+sqlfluff.core.errors.SQLParseError	ok	equal		flagged
+sqlfluff.core.errors.SQLTemplaterError	ok	equal		
+sqlfluff.core.errors.SQLUnusedNoQaWarning	ok	equal		
+sqlfluff.core.errors._SQLRuleError	not checked	not built		inherited
+sqlfluff.core.linter.runner.DelayedException	ok	equal		flagged
+sqlfluff.core.templaters.builtins.dbt.MacroReturn	ok	equal		flagged
+sqlfluff.rules.ambiguous.AM04.RuleFailure	ok	equal		flagged
+sqlfluff.rules.structure.ST11.UnqualifiedReferenceError	ok	equal		
+starlette.authentication.AuthenticationError	ok	equal		
+starlette.concurrency._StopIteration	ok	equal		
+starlette.config.EnvironError	ok	equal		
+starlette.exceptions.HTTPException	ok	equal		flagged
+starlette.exceptions.StarletteDeprecationWarning	ok	equal		
+starlette.exceptions.WebSocketException	ok	equal		flagged
+starlette.formparsers.MultiPartException	ok	equal		flagged
+starlette.middleware.body_limit._RequestBodyLimitResponseSent	ok	equal		
+starlette.middleware.body_limit._RequestBodyTooLarge	ok	equal		
+starlette.requests.ClientDisconnect	ok	equal		
+starlette.responses.MalformedRangeHeader	ok	equal		flagged
+starlette.responses.RangeNotSatisfiable	ok	equal		flagged
+starlette.routing.NoMatchFound	crash	breaks	equal	flagged
+starlette.testclient.WebSocketDenialResponse	changed	changed		
+starlette.testclient._Upgrade	ok	equal		flagged
+starlette.websockets.WebSocketDisconnect	ok	equal		flagged
+starlette.websockets.WebSocketDisconnected	ok	equal		
+stripe._error.APIConnectionError	ok	equal		flagged
+stripe._error.APIError	ok	equal		
+stripe._error.AlreadyCanceledError	ok	equal		
+stripe._error.AuthenticationError	ok	equal		
+stripe._error.BlockedByStripeError	ok	equal		
+stripe._error.CannotProceedError	ok	equal		flagged
+stripe._error.CapabilityNotEnabledError	ok	equal		
+stripe._error.CardError	ok	equal		flagged
+stripe._error.ControlledByAlternateResourceError	ok	equal		
+stripe._error.FeatureNotEnabledError	ok	equal		
+stripe._error.FinancialAccountNotOpenError	ok	equal		
+stripe._error.FxQuoteNeedsRefreshError	ok	equal		
+stripe._error.IdempotencyError	ok	equal		
+stripe._error.InsufficientFundsError	ok	equal		
+stripe._error.InvalidPaymentMethodError	ok	equal		flagged
+stripe._error.InvalidPayoutMethodError	ok	equal		
+stripe._error.InvalidRequestError	ok	equal		flagged
+stripe._error.InvalidVaultedCredentialError	ok	equal		flagged
+stripe._error.NotCancelableError	ok	equal		
+stripe._error.PermissionError	ok	equal		
+stripe._error.QuotaExceededError	ok	equal		
+stripe._error.RateLimitError	ok	equal		
+stripe._error.RecipientNotNotifiableError	ok	equal		
+stripe._error.SignatureVerificationError	ok	equal		flagged
+stripe._error.StripeError	ok	equal		
+stripe._error.StripeErrorWithParamCode	ok	equal		
+stripe._error.TemporarySessionExpiredError	ok	equal		
+stripe._error.VerificationAttemptFailedError	ok	equal		flagged
+stripe._error.VerificationExpiredError	ok	equal		flagged
+stripe._error.VerificationNotInitiatedError	ok	equal		flagged
+stripe.oauth_error.InvalidClientError	ok	equal		
+stripe.oauth_error.InvalidGrantError	ok	equal		
+stripe.oauth_error.InvalidRequestError	ok	equal		
+stripe.oauth_error.InvalidScopeError	ok	equal		
+stripe.oauth_error.OAuthError	ok	equal		
+stripe.oauth_error.UnsupportedGrantTypeError	ok	equal		
+stripe.oauth_error.UnsupportedResponseTypeError	ok	equal		
+tenacity.RetryError	ok	equal		
+tenacity.TryAgain	ok	equal		
+twilio.base.exceptions.TwilioException	ok	equal		
+twilio.base.exceptions.TwilioRestException	ok	equal		flagged
+twilio.base.exceptions.TwilioServiceException	ok	equal		flagged
+twilio.base.obsolete.ObsoleteException	ok	equal		
+twilio.jwt.JwtDecodeError	ok	equal		
+twilio.twiml.TwiMLException	ok	equal		
+typer._click.exceptions.BadArgumentUsage	ok	equal		inherited
+typer._click.exceptions.BadOptionUsage	crash	breaks	equal	flagged
+typer._click.exceptions.BadParameter	ok	equal		flagged
+typer._click.exceptions.ClickException	ok	equal		
+typer._click.exceptions.FileError	ok	equal		flagged
+typer._click.exceptions.MissingParameter	ok	equal		flagged
+typer._click.exceptions.NoArgsIsHelpError	not checked	not built		
+typer._click.exceptions.NoSuchOption	ok	equal		flagged
+typer._click.exceptions.UsageError	ok	equal		flagged
+typer.exceptions.Abort	ok	equal		
+typer.exceptions.Exit	changed	changed		flagged
+typer.exceptions.TyperException	ok	equal		
+typer.utils.AnnotatedParamWithDefaultValueError	ok	equal		flagged
+typer.utils.DefaultFactoryAndDefaultValueError	ok	equal		flagged
+typer.utils.MixedAnnotatedAndDefaultStyleError	ok	equal		flagged
+typer.utils.MultipleTyperAnnotationsError	ok	equal		flagged
+websockets.datastructures.MultipleValuesError	ok	equal		
+websockets.exceptions.ConcurrencyError	ok	equal		
+websockets.exceptions.ConnectionClosed	crash	breaks	equal	flagged
+websockets.exceptions.ConnectionClosedError	crash	breaks	equal	inherited
+websockets.exceptions.ConnectionClosedOK	crash	breaks	equal	inherited
+websockets.exceptions.DuplicateParameter	ok	equal		flagged
+websockets.exceptions.HeaderLineTooLong	ok	equal		
+websockets.exceptions.InvalidHandshake	ok	equal		
+websockets.exceptions.InvalidHeader	ok	equal		flagged
+websockets.exceptions.InvalidHeaderFormat	ok	equal		flagged
+websockets.exceptions.InvalidHeaderValue	ok	equal		inherited
+websockets.exceptions.InvalidMessage	ok	equal		
+websockets.exceptions.InvalidMethod	ok	equal		flagged
+websockets.exceptions.InvalidOrigin	ok	equal		flagged
+websockets.exceptions.InvalidParameterName	ok	equal		flagged
+websockets.exceptions.InvalidParameterValue	ok	equal		flagged
+websockets.exceptions.InvalidProtocol	ok	equal		flagged
+websockets.exceptions.InvalidProxy	ok	equal		flagged
+websockets.exceptions.InvalidProxyMessage	ok	equal		
+websockets.exceptions.InvalidProxyStatus	ok	equal		flagged
+websockets.exceptions.InvalidState	ok	equal		
+websockets.exceptions.InvalidStatus	ok	equal		flagged
+websockets.exceptions.InvalidURI	ok	equal		flagged
+websockets.exceptions.InvalidUpgrade	ok	equal		inherited
+websockets.exceptions.NegotiationError	ok	equal		
+websockets.exceptions.PayloadTooBig	crash	breaks	equal	flagged
+websockets.exceptions.ProtocolError	ok	equal		
+websockets.exceptions.ProxyError	ok	equal		
+websockets.exceptions.RequestLineTooLong	ok	equal		
+websockets.exceptions.SecurityError	ok	equal		
+websockets.exceptions.StatusLineTooLong	ok	equal		
+websockets.exceptions.TooManyFragments	changed	changed		
+websockets.exceptions.TooManyHeaders	ok	equal		
+websockets.exceptions.WebSocketException	ok	equal		
+websockets.legacy.exceptions.AbortHandshake	ok	equal		
+websockets.legacy.exceptions.InvalidStatusCode	ok	equal		
+websockets.legacy.exceptions.RedirectHandshake	ok	equal		
+xarray.coding.common.SerializationWarning	ok	equal		
+xarray.core.coordinates.CoordinateValidationError	ok	equal		
+xarray.core.extensions.AccessorRegistrationWarning	ok	equal		
+xarray.core.treenode.InvalidTreeError	ok	equal		
+xarray.core.treenode.NotFoundInTreeError	ok	equal		
+xarray.core.treenode.TreeIsomorphismError	ok	equal		
+xarray.core.variable.MissingDimensionsError	ok	equal		
+xarray.structure.alignment.AlignmentError	ok	equal		
+xarray.structure.merge.MergeError	ok	equal		
+zarr.core.config.BadConfigError	ok	equal		
+zarr.core.dtype.common.ScalarTypeValidationError	ok	equal		
+zarr.core.dtype.registry._NestedDataTypeValidationError	ok	equal		
+zarr.core.metadata.v3.RectilinearChunksDisabledError	ok	equal		
+zarr.core.sync.SyncError	ok	equal		
+zarr.errors.ArrayIndexError	ok	equal		
+zarr.errors.ArrayNotFoundError	ok	equal		inherited
+zarr.errors.BaseZarrError	ok	equal		flagged
+zarr.errors.BoundsCheckError	ok	equal		
+zarr.errors.ChunkNotFoundError	ok	equal		inherited
+zarr.errors.ContainsArrayAndGroupError	ok	equal		inherited
+zarr.errors.ContainsArrayError	ok	equal		inherited
+zarr.errors.ContainsGroupError	ok	equal		inherited
+zarr.errors.DataTypeValidationError	ok	equal		
+zarr.errors.GroupNotFoundError	ok	equal		inherited
+zarr.errors.MetadataValidationError	ok	equal		inherited
+zarr.errors.NegativeStepError	ok	equal		
+zarr.errors.NodeNotFoundError	ok	equal		inherited
+zarr.errors.NodeTypeValidationError	ok	equal		inherited
+zarr.errors.PickleCodecDisabledError	ok	equal		inherited
+zarr.errors.UnknownCodecError	ok	equal		inherited
+zarr.errors.UnstableSpecificationWarning	ok	equal		
+zarr.errors.VindexInvalidSelectionError	ok	equal		
+zarr.errors.ZarrDeprecationWarning	ok	equal		
+zarr.errors.ZarrFutureWarning	ok	equal		
+zarr.errors.ZarrRuntimeWarning	ok	equal		
+zarr.errors.ZarrUserWarning	ok	equal		
+anthropic.APIConnectionError	ok	equal		flagged
+anthropic.APIError	ok	equal		flagged
+anthropic.APIResponseValidationError	ok	equal		flagged
+anthropic.APIStatusError	ok	equal		flagged
+anthropic.APITimeoutError	ok	equal		flagged
+anthropic.APIWebhookValidationError	ok	equal		inherited
+anthropic.AnthropicError	ok	equal		
+anthropic.AuthenticationError	ok	equal		inherited
+anthropic.BadRequestError	ok	equal		inherited
+anthropic.CMEKContextUnavailableError	ok	equal		inherited
+anthropic.CMEKKeyDisabledError	ok	equal		inherited
+anthropic.CMEKKeyNetworkBlockedError	ok	equal		inherited
+anthropic.CMEKKeyUnreachableError	ok	equal		inherited
+anthropic.CMEKNotApprovedError	ok	equal		inherited
+anthropic.ClaudeCodeKeyCreatorNotMemberError	ok	equal		inherited
+anthropic.ClaudeCodeVersionTooOldError	ok	equal		inherited
+anthropic.ClientClosedRequestError	ok	equal		inherited
+anthropic.ConflictError	ok	equal		inherited
+anthropic.ContentTooLargeError	ok	equal		inherited
+anthropic.ContractSpendLimitReachedError	ok	equal		inherited
+anthropic.CredentialsError	ok	equal		
+anthropic.EnforcedSpendLimitReachedError	ok	equal		inherited
+anthropic.GatewayTimeoutError	ok	equal		inherited
+anthropic.HTTPNotImplementedError	ok	equal		inherited
+anthropic.IdentityTokenFileError	ok	equal		flagged
+anthropic.InferenceGeoRequiredError	ok	equal		inherited
+anthropic.InternalServerError	ok	equal		inherited
+anthropic.LinkedBillingRequiredError	ok	equal		inherited
+anthropic.LinkedOrganizationBillingUnavailableError	ok	equal		inherited
+anthropic.LinkedOrganizationSpendLimitReachedError	ok	equal		inherited
+anthropic.NotFoundError	ok	equal		inherited
+anthropic.OrganizationMediaURLsDisabledError	ok	equal		inherited
+anthropic.OrganizationOnHoldError	ok	equal		inherited
+anthropic.OrganizationTypeNotSupportedError	ok	equal		inherited
+anthropic.OrganizationURLFetchDisabledError	ok	equal		inherited
+anthropic.OverloadedError	ok	equal		inherited
+anthropic.ParentOrganizationRequiredError	ok	equal		inherited
+anthropic.PaymentRequiredError	ok	equal		inherited
+anthropic.PermissionDeniedError	ok	equal		inherited
+anthropic.PreconditionFailedError	ok	equal		inherited
+anthropic.RampLimitExceededError	ok	equal		inherited
+anthropic.RateLimitError	ok	equal		inherited
+anthropic.RequestBodyEncodingInvalidError	ok	equal		inherited
+anthropic.RequestBodyEncodingUnsupportedError	ok	equal		inherited
+anthropic.RequestBodyTooLargeAfterDecodingError	ok	equal		inherited
+anthropic.RequestHeaderFieldsTooLargeError	ok	equal		inherited
+anthropic.RequestJSONValuesLimitExceededError	ok	equal		inherited
+anthropic.RequestTimeoutError	ok	equal		inherited
+anthropic.RetryableError	ok	equal		
+anthropic.SandboxEgressRestrictedError	ok	equal		inherited
+anthropic.ServiceUnavailableError	ok	equal		inherited
+anthropic.SkillNameTakenError	ok	equal		inherited
+anthropic.StorageNotReadyError	ok	equal		inherited
+anthropic.UnprocessableEntityError	ok	equal		inherited
+anthropic.UnsupportedCharsetError	ok	equal		inherited
+anthropic.WorkspaceHumanReviewDisabledError	ok	equal		inherited
+anthropic._cloud_clients._extras._common.MissingDependencyError	ok	equal		flagged
+anthropic._cloud_clients.foundry.MutuallyExclusiveAuthError	ok	equal		
+anthropic._response.MissingStreamClassError	crash	breaks	equal	
+anthropic._response.StreamAlreadyConsumed	ok	equal		
+anthropic._secure_fs.SecureFSError	crash	breaks	equal	flagged
+anthropic._secure_process.SecureProcessError	crash	breaks	equal	flagged
+anthropic.lib._resumption.ResumptionWithFallbackMiddlewareError	ok	equal		
+anthropic.lib.credentials._secrets._NonObjectPayloadError	changed	changed		
+anthropic.lib.credentials._workload.TokenConnectionError	ok	equal		flagged
+anthropic.lib.credentials._workload.WorkloadIdentityError	ok	equal		flagged
+anthropic.lib.tools._beta_functions.ToolError	ok	equal		
+anthropic.lib.tools._memories.MemoryWriteError	ok	equal		
+anthropic.lib.tools._memories.SessionMemoryError	ok	equal		
+anthropic.lib.tools._toolsets._base.AsyncOnSyncToolsetError	ok	equal		flagged
+anthropic.lib.tools._toolsets._base.NestedCallError	ok	equal		
+anthropic.lib.tools._toolsets._base.SyncOnAsyncToolsetError	ok	equal		flagged
+anthropic.lib.tools._toolsets._browser.BrowserStateError	ok	equal		
+anthropic.lib.tools._toolsets._errors.ConfirmDeclinedError	changed	changed		
+anthropic.lib.tools._toolsets._errors.ConfirmFailedError	changed	changed		
+anthropic.lib.tools._toolsets._errors.DisabledMemberError	changed	changed		
+anthropic.lib.tools._toolsets._errors.InvalidMemberInputError	crash	breaks	equal	flagged
+anthropic.lib.tools._toolsets._errors.TabMissingError	crash	breaks	equal	
+anthropic.lib.tools._toolsets._errors.ToolsetClosedError	ok	equal		
+anthropic.lib.tools._toolsets._errors.ToolsetConfigError	ok	equal		
+anthropic.lib.tools._toolsets._errors.ToolsetContractError	ok	equal		
+anthropic.lib.tools._toolsets._errors.ToolsetUsageError	ok	equal		
+anthropic.lib.tools._toolsets._errors.ToolsetsFixedError	ok	equal		flagged
+anthropic.lib.tools._toolsets._errors.URLRefusedError	ok	equal		
+anthropic.lib.tools._toolsets._errors.UnavailableMemberError	crash	breaks	equal	flagged
+anthropic.lib.tools._toolsets._errors.UnknownMemberError	crash	breaks	equal	flagged
+anthropic.lib.tools._toolsets._errors.UploadNoRootsError	crash	breaks	equal	
+anthropic.lib.tools._toolsets._errors.UploadOutsideRootsError	crash	breaks	equal	
+anthropic.lib.tools._toolsets._errors.UploadRefusedError	ok	equal		
+anthropic.types.api_key_requester_unconfirmed_error.APIKeyRequesterUnconfirmedError	ok	equal		inherited
+anthropic.types.available_tools_limit_exceeded_error.AvailableToolsLimitExceededError	ok	equal		inherited
+anthropic.types.beta.beta_approval_required_error.BetaApprovalRequiredError	ok	equal		inherited
+anthropic.types.beta.beta_authorization_check_unavailable_error.BetaAuthorizationCheckUnavailableError	ok	equal		inherited
+anthropic.types.beta.beta_environment_archived_error.BetaEnvironmentArchivedError	ok	equal		inherited
+anthropic.types.beta.beta_environment_create_disabled_error.BetaEnvironmentCreateDisabledError	ok	equal		inherited
+anthropic.types.beta.beta_environment_not_found_error.BetaEnvironmentNotFoundError	ok	equal		inherited
+anthropic.types.beta.beta_environment_update_disabled_error.BetaEnvironmentUpdateDisabledError	ok	equal		inherited
+anthropic.types.beta.beta_human_review_not_available_error.BetaHumanReviewNotAvailableError	ok	equal		inherited
+anthropic.types.beta.beta_invalid_config_type_change_error.BetaInvalidConfigTypeChangeError	ok	equal		inherited
+anthropic.types.beta.beta_invalid_metadata_error.BetaInvalidMetadataError	ok	equal		inherited
+anthropic.types.beta.beta_invalid_tag_value_error.BetaInvalidTagValueError	ok	equal		inherited
+anthropic.types.beta.beta_legal_attestation_required_error.BetaLegalAttestationRequiredError	ok	equal		inherited
+anthropic.types.beta.beta_organization_not_eligible_error.BetaOrganizationNotEligibleError	ok	equal		inherited
+anthropic.types.beta.beta_report_page_too_large_error.BetaReportPageTooLargeError	ok	equal		inherited
+anthropic.types.beta.beta_resumption_request_changed_error.BetaResumptionRequestChangedError	ok	equal		inherited
+anthropic.types.beta.beta_resumption_token_check_unavailable_error.BetaResumptionTokenCheckUnavailableError	ok	equal		inherited
+anthropic.types.beta.beta_resumption_token_invalid_error.BetaResumptionTokenInvalidError	ok	equal		inherited
+anthropic.types.beta.beta_resumption_token_required_error.BetaResumptionTokenRequiredError	ok	equal		inherited
+anthropic.types.beta.beta_resumption_token_unusable_error.BetaResumptionTokenUnusableError	ok	equal		inherited
+anthropic.types.beta.beta_too_many_report_groups_error.BetaTooManyReportGroupsError	ok	equal		inherited
+anthropic.types.beta.environments.beta_heartbeat_precondition_failed_error.BetaHeartbeatPreconditionFailedError	ok	equal		inherited
+anthropic.types.beta.organization.apps.beta_tag_key_archived_error.BetaTagKeyArchivedError	ok	equal		inherited
+anthropic.types.beta.organization.apps.beta_tag_key_not_list_error.BetaTagKeyNotListError	ok	equal		inherited
+anthropic.types.beta.organization.apps.beta_tag_value_archived_error.BetaTagValueArchivedError	ok	equal		inherited
+anthropic.types.beta.organization.apps.beta_tag_value_not_on_list_error.BetaTagValueNotOnListError	ok	equal		inherited
+anthropic.types.beta.organization.apps.beta_too_many_listed_tag_values_error.BetaTooManyListedTagValuesError	ok	equal		inherited
+anthropic.types.beta.organization.apps.beta_too_many_unlisted_tag_values_error.BetaTooManyUnlistedTagValuesError	ok	equal		inherited
+anthropic.types.beta.organization.apps.beta_unknown_tag_key_error.BetaUnknownTagKeyError	ok	equal		inherited
+anthropic.types.beta.organization.beta_api_key_scope_missing_error.BetaAPIKeyScopeMissingError	ok	equal		inherited
+anthropic.types.beta.organization.beta_block_not_recorded_error.BetaBlockNotRecordedError	ok	equal		inherited
+anthropic.types.beta.organization.beta_block_not_removed_error.BetaBlockNotRemovedError	ok	equal		inherited
+anthropic.types.beta.organization.beta_bundle_attachment_not_supported_error.BetaBundleAttachmentNotSupportedError	ok	equal		inherited
+anthropic.types.beta.organization.beta_bundle_limit_exceeded_error.BetaBundleLimitExceededError	ok	equal		inherited
+anthropic.types.beta.organization.beta_bundle_on_call_error.BetaBundleOnCallError	ok	equal		inherited
+anthropic.types.beta.organization.beta_cannot_sign_out_managed_member_error.BetaCannotSignOutManagedMemberError	ok	equal		inherited
+anthropic.types.beta.organization.beta_cannot_sign_out_membership_admin_error.BetaCannotSignOutMembershipAdminError	ok	equal		inherited
+anthropic.types.beta.organization.beta_cannot_sign_out_owner_error.BetaCannotSignOutOwnerError	ok	equal		inherited
+anthropic.types.beta.organization.beta_cannot_sign_out_primary_owner_error.BetaCannotSignOutPrimaryOwnerError	ok	equal		inherited
+anthropic.types.beta.organization.beta_cannot_sign_out_privileged_member_error.BetaCannotSignOutPrivilegedMemberError	ok	equal		inherited
+anthropic.types.beta.organization.beta_cannot_sign_out_self_error.BetaCannotSignOutSelfError	ok	equal		inherited
+anthropic.types.beta.organization.beta_claude_tag_credentials_not_enabled_error.BetaClaudeTagCredentialsNotEnabledError	ok	equal		inherited
+anthropic.types.beta.organization.beta_claude_tag_writes_not_enabled_error.BetaClaudeTagWritesNotEnabledError	ok	equal		inherited
+anthropic.types.beta.organization.beta_compliance_configuration_restricted_error.BetaComplianceConfigurationRestrictedError	ok	equal		inherited
+anthropic.types.beta.organization.beta_connector_previously_removed_error.BetaConnectorPreviouslyRemovedError	ok	equal		inherited
+anthropic.types.beta.organization.beta_connector_request_approved_error.BetaConnectorRequestApprovedError	ok	equal		inherited
+anthropic.types.beta.organization.beta_connector_request_denied_error.BetaConnectorRequestDeniedError	ok	equal		inherited
+anthropic.types.beta.organization.beta_connector_requires_setup_error.BetaConnectorRequiresSetupError	ok	equal		inherited
+anthropic.types.beta.organization.beta_connector_unavailable_error.BetaConnectorUnavailableError	ok	equal		inherited
+anthropic.types.beta.organization.beta_domain_already_exists_error.BetaDomainAlreadyExistsError	ok	equal		inherited
+anthropic.types.beta.organization.beta_domain_limit_exceeded_error.BetaDomainLimitExceededError	ok	equal		inherited
+anthropic.types.beta.organization.beta_domain_read_only_error.BetaDomainReadOnlyError	ok	equal		inherited
+anthropic.types.beta.organization.beta_external_storage_in_use_error.BetaExternalStorageInUseError	ok	equal		inherited
+anthropic.types.beta.organization.beta_external_storage_in_workspace_policy_error.BetaExternalStorageInWorkspacePolicyError	ok	equal		inherited
+anthropic.types.beta.organization.beta_external_storage_not_available_error.BetaExternalStorageNotAvailableError	ok	equal		inherited
+anthropic.types.beta.organization.beta_grant_required_error.BetaGrantRequiredError	ok	equal		inherited
+anthropic.types.beta.organization.beta_human_review_on_with_external_storage_error.BetaHumanReviewOnWithExternalStorageError	ok	equal		inherited
+anthropic.types.beta.organization.beta_invalid_storage_arn_error.BetaInvalidStorageARNError	ok	equal		inherited
+anthropic.types.beta.organization.beta_ip_allowlist_busy_error.BetaIPAllowlistBusyError	ok	equal		inherited
+anthropic.types.beta.organization.beta_ip_allowlist_cannot_remove_last_range_error.BetaIPAllowlistCannotRemoveLastRangeError	ok	equal		inherited
+anthropic.types.beta.organization.beta_ip_allowlist_changes_disabled_error.BetaIPAllowlistChangesDisabledError	ok	equal		inherited
+anthropic.types.beta.organization.beta_ip_allowlist_duplicate_range_error.BetaIPAllowlistDuplicateRangeError	ok	equal		inherited
+anthropic.types.beta.organization.beta_ip_allowlist_range_too_broad_error.BetaIPAllowlistRangeTooBroadError	ok	equal		inherited
+anthropic.types.beta.organization.beta_ip_allowlist_too_many_changes_error.BetaIPAllowlistTooManyChangesError	ok	equal		inherited
+anthropic.types.beta.organization.beta_ip_allowlist_too_many_ranges_error.BetaIPAllowlistTooManyRangesError	ok	equal		inherited
+anthropic.types.beta.organization.beta_ip_allowlist_version_mismatch_error.BetaIPAllowlistVersionMismatchError	ok	equal		inherited
+anthropic.types.beta.organization.beta_ip_allowlist_would_lock_out_error.BetaIPAllowlistWouldLockOutError	ok	equal		inherited
+anthropic.types.beta.organization.beta_organization_level_scoped_api_key_required_error.BetaOrganizationLevelScopedAPIKeyRequiredError	ok	equal		inherited
+anthropic.types.beta.organization.beta_plugin_limit_exceeded_error.BetaPluginLimitExceededError	ok	equal		inherited
+anthropic.types.beta.organization.beta_plugin_not_available_error.BetaPluginNotAvailableError	ok	equal		inherited
+anthropic.types.beta.organization.beta_provider_not_allowed_error.BetaProviderNotAllowedError	ok	equal		inherited
+anthropic.types.beta.organization.beta_rbac_group_not_found_error.BetaRBACGroupNotFoundError	ok	equal		inherited
+anthropic.types.beta.organization.beta_repository_limit_exceeded_error.BetaRepositoryLimitExceededError	ok	equal		inherited
+anthropic.types.beta.organization.beta_repository_not_available_error.BetaRepositoryNotAvailableError	ok	equal		inherited
+anthropic.types.beta.organization.beta_repository_read_only_error.BetaRepositoryReadOnlyError	ok	equal		inherited
+anthropic.types.beta.organization.beta_repository_renamed_error.BetaRepositoryRenamedError	ok	equal		inherited
+anthropic.types.beta.organization.beta_repository_writable_error.BetaRepositoryWritableError	ok	equal		inherited
+anthropic.types.beta.organization.beta_slack_channel_set_up_environment_not_found_error.BetaSlackChannelSetUpEnvironmentNotFoundError	ok	equal		inherited
+anthropic.types.beta.organization.beta_slack_channel_set_up_settings_conflict_error.BetaSlackChannelSetUpSettingsConflictError	ok	equal		inherited
+anthropic.types.beta.organization.beta_slack_channel_set_up_settings_refused_error.BetaSlackChannelSetUpSettingsRefusedError	ok	equal		inherited
+anthropic.types.beta.organization.beta_spend_limits_admin_api_writes_not_enabled_error.BetaSpendLimitsAdminAPIWritesNotEnabledError	ok	equal		inherited
+anthropic.types.beta.organization.beta_storage_already_registered_error.BetaStorageAlreadyRegisteredError	ok	equal		inherited
+anthropic.types.beta.organization.beta_storage_attach_limit_reached_error.BetaStorageAttachLimitReachedError	ok	equal		inherited
+anthropic.types.beta.organization.beta_storage_capacity_reached_error.BetaStorageCapacityReachedError	ok	equal		inherited
+anthropic.types.beta.organization.beta_storage_changed_concurrently_error.BetaStorageChangedConcurrentlyError	ok	equal		inherited
+anthropic.types.beta.organization.beta_storage_not_attachable_error.BetaStorageNotAttachableError	ok	equal		inherited
+anthropic.types.beta.organization.beta_storage_profile_still_required_error.BetaStorageProfileStillRequiredError	ok	equal		inherited
+anthropic.types.beta.organization.beta_storage_verification_failed_error.BetaStorageVerificationFailedError	ok	equal		inherited
+anthropic.types.beta.organization.beta_too_many_connector_requests_error.BetaTooManyConnectorRequestsError	ok	equal		inherited
+anthropic.types.beta.organization.beta_too_many_connectors_error.BetaTooManyConnectorsError	ok	equal		inherited
+anthropic.types.beta.organization.beta_transcripts_storage_required_error.BetaTranscriptsStorageRequiredError	ok	equal		inherited
+anthropic.types.beta.organization.beta_unsupported_region_error.BetaUnsupportedRegionError	ok	equal		inherited
+anthropic.types.beta.organization.beta_workspace_changed_concurrently_error.BetaWorkspaceChangedConcurrentlyError	ok	equal		inherited
+anthropic.types.beta.organization.claude_code.beta_cmek_feature_unsupported_error.BetaCMEKFeatureUnsupportedError	ok	equal		inherited
+anthropic.types.beta.organization.claude_code.beta_rbac_group_managed_settings_not_found_error.BetaRBACGroupManagedSettingsNotFoundError	ok	equal		inherited
+anthropic.types.beta.organization.claude_code.beta_rbac_group_order_limit_exceeded_error.BetaRBACGroupOrderLimitExceededError	ok	equal		inherited
+anthropic.types.beta.organization.claude_code.beta_settings_document_limit_exceeded_error.BetaSettingsDocumentLimitExceededError	ok	equal		inherited
+anthropic.types.beta.organization.claude_code.beta_settings_history_limit_exceeded_error.BetaSettingsHistoryLimitExceededError	ok	equal		inherited
+anthropic.types.beta.user_profiles.beta_eligibility_list_file_retired_error.BetaEligibilityListFileRetiredError	ok	equal		inherited
+anthropic.types.beta.user_profiles.beta_eligibility_list_not_found_error.BetaEligibilityListNotFoundError	ok	equal		inherited
+anthropic.types.beta_cmek_not_ruled_out_error.BetaCMEKNotRuledOutError	ok	equal		inherited
+anthropic.types.beta_cmek_operation_unsupported_error.BetaCMEKOperationUnsupportedError	ok	equal		inherited
+anthropic.types.beta_credential_already_exists_error.BetaCredentialAlreadyExistsError	ok	equal		inherited
+anthropic.types.beta_credential_auth_required_error.BetaCredentialAuthRequiredError	ok	equal		inherited
+anthropic.types.beta_credential_host_in_use_error.BetaCredentialHostInUseError	ok	equal		inherited
+anthropic.types.beta_credential_host_not_allowed_error.BetaCredentialHostNotAllowedError	ok	equal		inherited
+anthropic.types.beta_credential_host_restricted_error.BetaCredentialHostRestrictedError	ok	equal		inherited
+anthropic.types.beta_credential_limit_exceeded_error.BetaCredentialLimitExceededError	ok	equal		inherited
+anthropic.types.beta_credential_read_only_error.BetaCredentialReadOnlyError	ok	equal		inherited
+anthropic.types.beta_external_key_not_found_error.BetaExternalKeyNotFoundError	ok	equal		inherited
+anthropic.types.beta_external_key_provider_mismatch_error.BetaExternalKeyProviderMismatchError	ok	equal		inherited
+anthropic.types.beta_gcp_project_controlled_by_another_organization_error.BetaGCPProjectControlledByAnotherOrganizationError	ok	equal		inherited
+anthropic.types.beta_gcp_project_not_verified_error.BetaGCPProjectNotVerifiedError	ok	equal		inherited
+anthropic.types.beta_ip_not_in_allowed_range_error.BetaIPNotInAllowedRangeError	ok	equal		inherited
+anthropic.types.beta_mcp_server_name_invalid_error.BetaMCPServerNameInvalidError	ok	equal		inherited
+anthropic.types.beta_organization_mcp_servers_disabled_error.BetaOrganizationMCPServersDisabledError	ok	equal		inherited
+anthropic.types.beta_organization_not_enrolled_in_beta_error.BetaOrganizationNotEnrolledInBetaError	ok	equal		inherited
+anthropic.types.beta_region_not_supported_error.BetaRegionNotSupportedError	ok	equal		inherited
+anthropic.types.beta_remote_sessions_not_enabled_error.BetaRemoteSessionsNotEnabledError	ok	equal		inherited
+anthropic.types.beta_request_body_timeout_error.BetaRequestBodyTimeoutError	ok	equal		inherited
+anthropic.types.beta_storage_in_use_error.BetaStorageInUseError	ok	equal		inherited
+anthropic.types.beta_storage_not_approved_error.BetaStorageNotApprovedError	ok	equal		inherited
+anthropic.types.change_outcome_unknown_error.ChangeOutcomeUnknownError	ok	equal		inherited
+anthropic.types.compaction_block_ambiguous_error.CompactionBlockAmbiguousError	ok	equal		inherited
+anthropic.types.compaction_block_misplaced_error.CompactionBlockMisplacedError	ok	equal		inherited
+anthropic.types.compaction_content_mismatch_error.CompactionContentMismatchError	ok	equal		inherited
+anthropic.types.compaction_incomplete_turn_error.CompactionIncompleteTurnError	ok	equal		inherited
+anthropic.types.compaction_nothing_to_summarize_error.CompactionNothingToSummarizeError	ok	equal		inherited
+anthropic.types.compaction_signature_invalid_error.CompactionSignatureInvalidError	ok	equal		inherited
+anthropic.types.compaction_too_many_tool_references_error.CompactionTooManyToolReferencesError	ok	equal		inherited
+anthropic.types.compaction_tool_changes_mismatch_error.CompactionToolChangesMismatchError	ok	equal		inherited
+anthropic.types.compaction_unavailable_error.CompactionUnavailableError	ok	equal		inherited
+anthropic.types.concurrent_membership_change_error.ConcurrentMembershipChangeError	ok	equal		inherited
+anthropic.types.document_text_limit_exceeded_error.DocumentTextLimitExceededError	ok	equal		inherited
+anthropic.types.file_expired_error.FileExpiredError	ok	equal		inherited
+anthropic.types.file_not_downloadable_error.FileNotDownloadableError	ok	equal		inherited
+anthropic.types.image_dimensions_too_large_error.ImageDimensionsTooLargeError	ok	equal		inherited
+anthropic.types.media_download_failed_error.MediaDownloadFailedError	ok	equal		inherited
+anthropic.types.media_processing_failed_error.MediaProcessingFailedError	ok	equal		inherited
+anthropic.types.org_member_limit_exceeded_error.OrgMemberLimitExceededError	ok	equal		inherited
+anthropic.types.organization.already_member_error.AlreadyMemberError	ok	equal		inherited
+anthropic.types.organization.baa_confirmation_required_error.BAAConfirmationRequiredError	ok	equal		inherited
+anthropic.types.organization.cannot_invite_emails_with_unverified_domains_error.CannotInviteEmailsWithUnverifiedDomainsError	ok	equal		inherited
+anthropic.types.organization.cannot_remove_last_member_error.CannotRemoveLastMemberError	ok	equal		inherited
+anthropic.types.organization.compliance_api_in_use_error.ComplianceAPIInUseError	ok	equal		inherited
+anthropic.types.organization.email_domain_not_allowed_error.EmailDomainNotAllowedError	ok	equal		inherited
+anthropic.types.organization.external_key_changed_error.ExternalKeyChangedError	ok	equal		inherited
+anthropic.types.organization.external_key_in_workspace_policy_error.ExternalKeyInWorkspacePolicyError	ok	equal		inherited
+anthropic.types.organization.external_key_validation_failed_error.ExternalKeyValidationFailedError	ok	equal		inherited
+anthropic.types.organization.external_key_validation_timed_out_error.ExternalKeyValidationTimedOutError	ok	equal		inherited
+anthropic.types.organization.invite_already_exists_error.InviteAlreadyExistsError	ok	equal		inherited
+anthropic.types.organization.key_profile_mismatch_error.KeyProfileMismatchError	ok	equal		inherited
+anthropic.types.organization.org_api_key_limit_exceeded_error.OrgAPIKeyLimitExceededError	ok	equal		inherited
+anthropic.types.organization.plugin_name_taken_error.PluginNameTakenError	ok	equal		inherited
+anthropic.types.organization.rbac_group_grants_owner_access_error.RBACGroupGrantsOwnerAccessError	ok	equal		inherited
+anthropic.types.organization.rbac_group_owner_access_unconfirmed_error.RBACGroupOwnerAccessUnconfirmedError	ok	equal		inherited
+anthropic.types.organization.registration_pending_error.RegistrationPendingError	ok	equal		inherited
+anthropic.types.organization.scan_failed_error.ScanFailedError	ok	equal		inherited
+anthropic.types.organization.scan_pending_error.ScanPendingError	ok	equal		inherited
+anthropic.types.organization.storage_attached_during_archive_error.StorageAttachedDuringArchiveError	ok	equal		inherited
+anthropic.types.organization.storage_profile_mismatch_error.StorageProfileMismatchError	ok	equal		inherited
+anthropic.types.organization.user_profile_cleared_error.UserProfileClearedError	ok	equal		inherited
+anthropic.types.organization.workspace_api_key_limit_exceeded_error.WorkspaceAPIKeyLimitExceededError	ok	equal		inherited
+anthropic.types.organization.workspace_created_incomplete_error.WorkspaceCreatedIncompleteError	ok	equal		inherited
+anthropic.types.organization.workspace_member_limit_exceeded_error.WorkspaceMemberLimitExceededError	ok	equal		inherited
+anthropic.types.organization.workspace_policy_violation_error.WorkspacePolicyViolationError	ok	equal		inherited
+anthropic.types.rbac_role_not_found_error.RBACRoleNotFoundError	ok	equal		inherited
+anthropic.types.schema_compilation_rate_limit_exceeded_error.SchemaCompilationRateLimitExceededError	ok	equal		inherited
+anthropic.types.skill_read_blocked_undecryptable_error.SkillReadBlockedUndecryptableError	ok	equal		inherited
+anthropic.types.storage_quota_exceeded_error.StorageQuotaExceededError	ok	equal		inherited
+anthropic.types.thread_already_continued_error.ThreadAlreadyContinuedError	ok	equal		inherited
+anthropic.types.thread_continue_in_flight_error.ThreadContinueInFlightError	ok	equal		inherited
+anthropic.types.thread_fingerprint_mismatch_error.ThreadFingerprintMismatchError	ok	equal		inherited
+anthropic.types.thread_not_found_error.ThreadNotFoundError	ok	equal		inherited
+anthropic.types.thread_unsupported_request_error.ThreadUnsupportedRequestError	ok	equal		inherited
+anthropic.types.tool_name_conflict_error.ToolNameConflictError	ok	equal		inherited
+anthropic.types.tool_reference_unresolved_error.ToolReferenceUnresolvedError	ok	equal		inherited
+anthropic.types.user_profile_billing_not_authorized_error.UserProfileBillingNotAuthorizedError	ok	equal		inherited
+anthropic.types.user_profile_not_billable_error.UserProfileNotBillableError	ok	equal		inherited
+anthropic.types.user_profile_not_found_error.UserProfileNotFoundError	ok	equal		inherited
+anthropic.types.user_profile_required_error.UserProfileRequiredError	ok	equal		inherited
+openai.APIConnectionError	crash	breaks	equal	flagged
+openai.APIError	crash	breaks	equal	flagged
+openai.APIResponseValidationError	crash	breaks	equal	flagged
+openai.APIStatusError	crash	breaks	equal	flagged
+openai.APITimeoutError	crash	breaks	equal	flagged
+openai.AuthenticationError	crash	breaks	equal	inherited
+openai.BadRequestError	crash	breaks	equal	inherited
+openai.ConflictError	crash	breaks	equal	inherited
+openai.ContentFilterFinishReasonError	crash	breaks	equal	flagged
+openai.InternalServerError	crash	breaks	equal	inherited
+openai.InvalidWebhookSignatureError	ok	equal		
+openai.LengthFinishReasonError	crash	breaks	equal	flagged
+openai.NotFoundError	crash	breaks	equal	inherited
+openai.OAuthError	crash	breaks	equal	flagged
+openai.OpenAIError	ok	equal		
+openai.PermissionDeniedError	crash	breaks	equal	inherited
+openai.RateLimitError	crash	breaks	equal	inherited
+openai.UnprocessableEntityError	crash	breaks	equal	inherited
+openai.WebSocketConnectionClosedError	crash	breaks	equal	flagged
+openai.WebSocketQueueFullError	ok	equal		
+openai._AmbiguousModuleClientUsageError	crash	breaks	equal	
+openai._base_client._CaptureExpired	ok	equal		
+openai._base_client._ReadErrorWithRetryAfter	not checked	not built		flagged
+openai._exceptions.SubjectTokenProviderError	ok	equal		flagged
+openai._extras._common.MissingDependencyError	ok	equal		
+openai._legacy_response.MissingStreamClassError	crash	breaks	equal	
+openai._response.MissingStreamClassError	crash	breaks	equal	
+openai._response.StreamAlreadyConsumed	crash	breaks	equal	
+openai.auth._x509._TransientTokenExchangeError	ok	equal		flagged
+openai.lib._old_api.APIRemovedInV1	crash	breaks	equal	flagged
+openai.lib.azure.MutuallyExclusiveAuthError	crash	breaks	equal	
+openai.lib.beta.agents._files.AgentFilePreparationError	ok	equal		
+openai.lib.beta.agents._files.AgentFileStagingError	ok	equal		
+openai.lib.beta.agents._result.AgentOutputParseError	ok	equal		
+openai.lib.beta.agents._result.AgentTurnResultError	crash	breaks	equal	flagged
+openai.lib.browser.BrowserCancelledError	ok	equal		
+openai.lib.browser.BrowserError	ok	equal		
+openai.lib.computer.ComputerUseError	ok	equal		flagged
+openai.lib.decisions_tool_runner.DecisionsToolRunnerCancelledError	crash	breaks	equal	flagged
+openai.lib.decisions_tool_runner.DecisionsToolRunnerError	crash	breaks	equal	flagged
+openai.lib.responses_tool_runner.ToolRunnerCancelledError	crash	breaks	equal	flagged
+openai.lib.responses_tool_runner.ToolRunnerError	crash	breaks	equal	flagged
+openai.lib.responses_tool_runner._CooperativeStop	crash	breaks	equal	inherited
+openai.lib.responses_websocket._session.ResponsesWebSocketBufferError	ok	equal		
+openai.lib.responses_websocket._session.ResponsesWebSocketError	ok	equal		
+prefect._internal.compatibility.deprecated.PrefectDeprecationWarning	ok	equal		
+prefect._internal.concurrency.cancellation.CancelledError	ok	equal		
+prefect._sdk.fetcher.APIConnectionError	ok	equal		
+prefect._sdk.fetcher.AuthenticationError	ok	equal		
+prefect._sdk.fetcher.NoDeploymentsError	ok	equal		
+prefect._sdk.fetcher.SDKFetcherError	ok	equal		
+prefect._sdk.generator.SDKGeneratorError	ok	equal		
+prefect._sdk.types.CircularReferenceError	ok	equal		
+prefect.blocks.abstract.NotificationError	ok	equal		flagged
+prefect.blocks.core.BlockNotSavedError	ok	equal		
+prefect.blocks.core.InvalidBlockRegistration	ok	equal		
+prefect.blocks.core.UnknownBlockType	ok	equal		
+prefect.bundles._path_resolver.PathResolutionError	not checked	not built		
+prefect.bundles._path_resolver.PathValidationError	crash	breaks	equal	flagged
+prefect.cli._cloud_utils.ServerExit	ok	equal		
+prefect.cli.transfer._exceptions.TransferSkipped	ok	equal		flagged
+prefect.client.cloud.CloudUnauthorizedError	ok	equal		
+prefect.client.schemas.worker_channel.WorkerChannelProtocolError	crash	breaks	equal	flagged
+prefect.concurrency._asyncio.AcquireConcurrencySlotTimeoutError	ok	equal		
+prefect.concurrency._asyncio.ConcurrencySlotAcquisitionError	ok	equal		
+prefect.concurrency.v1._asyncio.AcquireConcurrencySlotTimeoutError	ok	equal		
+prefect.concurrency.v1._asyncio.ConcurrencySlotAcquisitionError	ok	equal		
+prefect.concurrency.v1.services.ConcurrencySlotAcquisitionServiceError	ok	equal		
+prefect.deployments.runner.DeploymentApplyError	ok	equal		
+prefect.deployments.steps.core.StepExecutionError	ok	equal		
+prefect.exceptions.Abort	ok	equal		
+prefect.exceptions.BlockMissingCapabilities	ok	equal		
+prefect.exceptions.CancelledRun	ok	equal		
+prefect.exceptions.ConfigurationError	ok	equal		
+prefect.exceptions.CrashedRun	ok	equal		
+prefect.exceptions.EventTooLarge	crash	breaks	equal	flagged
+prefect.exceptions.ExternalSignal	ok	equal		
+prefect.exceptions.FailedRun	ok	equal		
+prefect.exceptions.FlowPauseTimeout	ok	equal		
+prefect.exceptions.FlowRunWaitTimeout	ok	equal		
+prefect.exceptions.FlowRunWatchError	ok	equal		
+prefect.exceptions.HashError	ok	equal		
+prefect.exceptions.InfrastructureError	ok	equal		
+prefect.exceptions.InfrastructureNotAvailable	ok	equal		
+prefect.exceptions.InfrastructureNotFound	ok	equal		
+prefect.exceptions.InvalidNameError	ok	equal		
+prefect.exceptions.InvalidRepositoryURLError	ok	equal		
+prefect.exceptions.MappingLengthMismatch	ok	equal		
+prefect.exceptions.MappingMissingIterable	ok	equal		
+prefect.exceptions.MissingContextError	ok	equal		
+prefect.exceptions.MissingFlowError	ok	equal		
+prefect.exceptions.MissingProfileError	ok	equal		
+prefect.exceptions.MissingResult	ok	equal		
+prefect.exceptions.NotPausedError	ok	equal		
+prefect.exceptions.ObjectAlreadyExists	crash	breaks	equal	flagged
+prefect.exceptions.ObjectLimitReached	crash	breaks	equal	flagged
+prefect.exceptions.ObjectNotFound	ok	equal		flagged
+prefect.exceptions.ObjectUnsupported	crash	breaks	equal	flagged
+prefect.exceptions.ParameterBindError	ok	equal		
+prefect.exceptions.ParameterTypeError	ok	equal		
+prefect.exceptions.Pause	ok	equal		flagged
+prefect.exceptions.PausedRun	ok	equal		flagged
+prefect.exceptions.PrefectException	ok	equal		
+prefect.exceptions.PrefectHTTPStatusError	crash	breaks	equal	inherited
+prefect.exceptions.PrefectImportError	ok	equal		
+prefect.exceptions.PrefectSignal	ok	equal		
+prefect.exceptions.ProfileSettingsValidationError	ok	equal		flagged
+prefect.exceptions.ProtectedBlockError	ok	equal		
+prefect.exceptions.ReservedArgumentError	ok	equal		
+prefect.exceptions.ScriptError	crash	breaks	equal	flagged
+prefect.exceptions.SerializationError	ok	equal		
+prefect.exceptions.SignatureMismatchError	ok	equal		
+prefect.exceptions.TerminationSignal	ok	equal		flagged
+prefect.exceptions.UnfinishedRun	ok	equal		
+prefect.exceptions.UnspecifiedFlowError	ok	equal		
+prefect.exceptions.UpstreamTaskError	ok	equal		
+prefect.flow_engine.FlowRunTimeoutError	ok	equal		
+prefect.futures._WaitTimeoutError	ok	equal		
+prefect.server.api.concurrency_limits.Abort	ok	equal		flagged
+prefect.server.api.concurrency_limits.Delay	ok	equal		flagged
+prefect.server.api.workers.WorkerChannelSetupError	crash	breaks	equal	flagged
+prefect.server.events.actions.ActionFailed	ok	equal		flagged
+prefect.server.events.counting.InvalidEventCountParameters	ok	equal		
+prefect.server.events.ordering.EventArrivedEarly	ok	equal		flagged
+prefect.server.events.ordering.MaxDepthExceeded	ok	equal		flagged
+prefect.server.events.ordering.memory.EventBeingProcessed	ok	equal		flagged
+prefect.server.events.storage.InvalidTokenError	ok	equal		
+prefect.server.events.storage.QueryRangeTooLarge	ok	equal		
+prefect.server.events.stream.StreamGap	ok	equal		
+prefect.server.exceptions.FlowRunGraphTooLarge	ok	equal		
+prefect.server.exceptions.MissingVariableError	ok	equal		
+prefect.server.exceptions.ObjectNotFoundError	ok	equal		
+prefect.server.exceptions.OrchestrationError	ok	equal		
+prefect.server.models.block_schemas.MissingBlockTypeException	ok	equal		
+prefect.server.services.scheduler.TryAgain	ok	equal		
+prefect.server.utilities.messaging.StopConsumer	ok	equal		flagged
+prefect.server.utilities.user_templates.TemplateRenderError	crash	breaks	equal	flagged
+prefect.server.utilities.user_templates.TemplateSecurityError	ok	equal		flagged
+prefect.task_engine.TaskRunTimeoutError	ok	equal		
+prefect.task_engine._GeneratorFinalizerError	ok	equal		
+prefect.task_worker.StopTaskWorker	ok	equal		
+prefect.utilities.asyncutils.GatherIncomplete	ok	equal		
+prefect.utilities.collections.StopVisiting	ok	equal		
+prefect.utilities.dockerutils.BuildError	ok	equal		
+prefect.utilities.dockerutils.PushError	ok	equal		
+prefect.utilities.schema_tools.hydration.HydrationError	not checked	not built		flagged
+prefect.utilities.schema_tools.hydration.InvalidJSON	ok	equal		inherited
+prefect.utilities.schema_tools.hydration.InvalidJinja	ok	equal		inherited
+prefect.utilities.schema_tools.hydration.InvalidPrefectKind	ok	equal		inherited
+prefect.utilities.schema_tools.hydration.KeyNotFound	not checked	not built		inherited
+prefect.utilities.schema_tools.hydration.TemplateNotFound	ok	equal		inherited
+prefect.utilities.schema_tools.hydration.ValueNotFound	ok	equal		inherited
+prefect.utilities.schema_tools.hydration.VariableNameNotFound	ok	equal		inherited
+prefect.utilities.schema_tools.hydration.WorkspaceVariableNotFound	ok	equal		inherited
+prefect.utilities.schema_tools.validation.CircularSchemaRefError	ok	equal		
+prefect.utilities.schema_tools.validation.ValidationError	ok	equal		
+prefect.utilities.services.ServiceErrorThresholdExceeded	ok	equal		flagged
+prefect.utilities.urls._RestrictedHostError	ok	equal		
+prefect.utilities.visualization.FlowVisualizationError	ok	equal		
+prefect.utilities.visualization.GraphvizExecutableNotFoundError	ok	equal		
+prefect.utilities.visualization.GraphvizImportError	ok	equal		
+prefect.utilities.visualization.VisualizationUnsupportedError	ok	equal		
+prefect.workers._worker_channel._state.WorkerChannelError	ok	equal		
+prefect.workers._worker_channel._state.WorkerChannelRetryableError	crash	breaks	equal	flagged
+prefect.workers._worker_channel._state.WorkerChannelTerminalError	crash	breaks	equal	flagged
+psycopg.DataError	changed	changed		inherited
+psycopg.DatabaseError	changed	changed		inherited
+psycopg.Error	changed	changed		flagged
+psycopg.IntegrityError	changed	changed		inherited
+psycopg.InterfaceError	changed	changed		inherited
+psycopg.InternalError	changed	changed		inherited
+psycopg.NotSupportedError	changed	changed		inherited
+psycopg.OperationalError	changed	changed		inherited
+psycopg.ProgrammingError	changed	changed		inherited
+psycopg.Rollback	ok	equal		flagged
+psycopg.Warning	ok	equal		
+psycopg.errors.ActiveSqlTransaction	changed	changed		inherited
+psycopg.errors.AdminShutdown	changed	changed		inherited
+psycopg.errors.AmbiguousAlias	changed	changed		inherited
+psycopg.errors.AmbiguousColumn	changed	changed		inherited
+psycopg.errors.AmbiguousFunction	changed	changed		inherited
+psycopg.errors.AmbiguousParameter	changed	changed		inherited
+psycopg.errors.ArraySubscriptError	changed	changed		inherited
+psycopg.errors.AssertFailure	changed	changed		inherited
+psycopg.errors.BadCopyFileFormat	changed	changed		inherited
+psycopg.errors.BranchTransactionAlreadyActive	changed	changed		inherited
+psycopg.errors.CancellationTimeout	changed	changed		inherited
+psycopg.errors.CannotCoerce	changed	changed		inherited
+psycopg.errors.CannotConnectNow	changed	changed		inherited
+psycopg.errors.CantChangeRuntimeParam	changed	changed		inherited
+psycopg.errors.CardinalityViolation	changed	changed		inherited
+psycopg.errors.CaseNotFound	changed	changed		inherited
+psycopg.errors.CharacterNotInRepertoire	changed	changed		inherited
+psycopg.errors.CheckViolation	changed	changed		inherited
+psycopg.errors.CollationMismatch	changed	changed		inherited
+psycopg.errors.ConfigFileError	changed	changed		inherited
+psycopg.errors.ConfigurationLimitExceeded	changed	changed		inherited
+psycopg.errors.ConnectionDoesNotExist	changed	changed		inherited
+psycopg.errors.ConnectionException	changed	changed		inherited
+psycopg.errors.ConnectionFailure	changed	changed		inherited
+psycopg.errors.ConnectionTimeout	changed	changed		inherited
+psycopg.errors.ContainingSqlNotPermitted	changed	changed		inherited
+psycopg.errors.CrashShutdown	changed	changed		inherited
+psycopg.errors.DataCorrupted	changed	changed		inherited
+psycopg.errors.DataException	changed	changed		inherited
+psycopg.errors.DatabaseDropped	changed	changed		inherited
+psycopg.errors.DatatypeMismatch	changed	changed		inherited
+psycopg.errors.DatetimeFieldOverflow	changed	changed		inherited
+psycopg.errors.DatumVersionMismatch	changed	changed		inherited
+psycopg.errors.DeadlockDetected	changed	changed		inherited
+psycopg.errors.DependentObjectsStillExist	changed	changed		inherited
+psycopg.errors.DependentPrivilegeDescriptorsStillExist	changed	changed		inherited
+psycopg.errors.DiagnosticsException	changed	changed		inherited
+psycopg.errors.DiskFull	changed	changed		inherited
+psycopg.errors.DivisionByZero	changed	changed		inherited
+psycopg.errors.DuplicateAlias	changed	changed		inherited
+psycopg.errors.DuplicateColumn	changed	changed		inherited
+psycopg.errors.DuplicateCursor	changed	changed		inherited
+psycopg.errors.DuplicateDatabase	changed	changed		inherited
+psycopg.errors.DuplicateFile	changed	changed		inherited
+psycopg.errors.DuplicateFunction	changed	changed		inherited
+psycopg.errors.DuplicateJsonObjectKeyValue	changed	changed		inherited
+psycopg.errors.DuplicateObject	changed	changed		inherited
+psycopg.errors.DuplicatePreparedStatement	changed	changed		inherited
+psycopg.errors.DuplicateSchema	changed	changed		inherited
+psycopg.errors.DuplicateTable	changed	changed		inherited
+psycopg.errors.ErrorInAssignment	changed	changed		inherited
+psycopg.errors.EscapeCharacterConflict	changed	changed		inherited
+psycopg.errors.EventTriggerProtocolViolated	changed	changed		inherited
+psycopg.errors.ExclusionViolation	changed	changed		inherited
+psycopg.errors.ExternalRoutineException	changed	changed		inherited
+psycopg.errors.ExternalRoutineInvocationException	changed	changed		inherited
+psycopg.errors.FdwColumnNameNotFound	changed	changed		inherited
+psycopg.errors.FdwDynamicParameterValueNeeded	changed	changed		inherited
+psycopg.errors.FdwError	changed	changed		inherited
+psycopg.errors.FdwFunctionSequenceError	changed	changed		inherited
+psycopg.errors.FdwInconsistentDescriptorInformation	changed	changed		inherited
+psycopg.errors.FdwInvalidAttributeValue	changed	changed		inherited
+psycopg.errors.FdwInvalidColumnName	changed	changed		inherited
+psycopg.errors.FdwInvalidColumnNumber	changed	changed		inherited
+psycopg.errors.FdwInvalidDataType	changed	changed		inherited
+psycopg.errors.FdwInvalidDataTypeDescriptors	changed	changed		inherited
+psycopg.errors.FdwInvalidDescriptorFieldIdentifier	changed	changed		inherited
+psycopg.errors.FdwInvalidHandle	changed	changed		inherited
+psycopg.errors.FdwInvalidOptionIndex	changed	changed		inherited
+psycopg.errors.FdwInvalidOptionName	changed	changed		inherited
+psycopg.errors.FdwInvalidStringFormat	changed	changed		inherited
+psycopg.errors.FdwInvalidStringLengthOrBufferLength	changed	changed		inherited
+psycopg.errors.FdwInvalidUseOfNullPointer	changed	changed		inherited
+psycopg.errors.FdwNoSchemas	changed	changed		inherited
+psycopg.errors.FdwOptionNameNotFound	changed	changed		inherited
+psycopg.errors.FdwOutOfMemory	changed	changed		inherited
+psycopg.errors.FdwReplyHandle	changed	changed		inherited
+psycopg.errors.FdwSchemaNotFound	changed	changed		inherited
+psycopg.errors.FdwTableNotFound	changed	changed		inherited
+psycopg.errors.FdwTooManyHandles	changed	changed		inherited
+psycopg.errors.FdwUnableToCreateExecution	changed	changed		inherited
+psycopg.errors.FdwUnableToCreateReply	changed	changed		inherited
+psycopg.errors.FdwUnableToEstablishConnection	changed	changed		inherited
+psycopg.errors.FeatureNotSupported	changed	changed		inherited
+psycopg.errors.FileNameTooLong	changed	changed		inherited
+psycopg.errors.FloatingPointException	changed	changed		inherited
+psycopg.errors.ForeignKeyViolation	changed	changed		inherited
+psycopg.errors.FunctionExecutedNoReturnStatement	changed	changed		inherited
+psycopg.errors.GeneratedAlways	changed	changed		inherited
+psycopg.errors.GroupingError	changed	changed		inherited
+psycopg.errors.HeldCursorRequiresSameIsolationLevel	changed	changed		inherited
+psycopg.errors.IdleInTransactionSessionTimeout	changed	changed		inherited
+psycopg.errors.IdleSessionTimeout	changed	changed		inherited
+psycopg.errors.InFailedSqlTransaction	changed	changed		inherited
+psycopg.errors.InappropriateAccessModeForBranchTransaction	changed	changed		inherited
+psycopg.errors.InappropriateIsolationLevelForBranchTransaction	changed	changed		inherited
+psycopg.errors.IndeterminateCollation	changed	changed		inherited
+psycopg.errors.IndeterminateDatatype	changed	changed		inherited
+psycopg.errors.IndexCorrupted	changed	changed		inherited
+psycopg.errors.IndicatorOverflow	changed	changed		inherited
+psycopg.errors.InsufficientPrivilege	changed	changed		inherited
+psycopg.errors.InsufficientResources	changed	changed		inherited
+psycopg.errors.IntegrityConstraintViolation	changed	changed		inherited
+psycopg.errors.InternalError_	changed	changed		inherited
+psycopg.errors.IntervalFieldOverflow	changed	changed		inherited
+psycopg.errors.InvalidArgumentForLogarithm	changed	changed		inherited
+psycopg.errors.InvalidArgumentForNthValueFunction	changed	changed		inherited
+psycopg.errors.InvalidArgumentForNtileFunction	changed	changed		inherited
+psycopg.errors.InvalidArgumentForPowerFunction	changed	changed		inherited
+psycopg.errors.InvalidArgumentForSqlJsonDatetimeFunction	changed	changed		inherited
+psycopg.errors.InvalidArgumentForWidthBucketFunction	changed	changed		inherited
+psycopg.errors.InvalidArgumentForXquery	changed	changed		inherited
+psycopg.errors.InvalidAuthorizationSpecification	changed	changed		inherited
+psycopg.errors.InvalidBinaryRepresentation	changed	changed		inherited
+psycopg.errors.InvalidCatalogName	changed	changed		inherited
+psycopg.errors.InvalidCharacterValueForCast	changed	changed		inherited
+psycopg.errors.InvalidColumnDefinition	changed	changed		inherited
+psycopg.errors.InvalidColumnReference	changed	changed		inherited
+psycopg.errors.InvalidCursorDefinition	changed	changed		inherited
+psycopg.errors.InvalidCursorName	changed	changed		inherited
+psycopg.errors.InvalidCursorState	changed	changed		inherited
+psycopg.errors.InvalidDatabaseDefinition	changed	changed		inherited
+psycopg.errors.InvalidDatetimeFormat	changed	changed		inherited
+psycopg.errors.InvalidEscapeCharacter	changed	changed		inherited
+psycopg.errors.InvalidEscapeOctet	changed	changed		inherited
+psycopg.errors.InvalidEscapeSequence	changed	changed		inherited
+psycopg.errors.InvalidForeignKey	changed	changed		inherited
+psycopg.errors.InvalidFunctionDefinition	changed	changed		inherited
+psycopg.errors.InvalidGrantOperation	changed	changed		inherited
+psycopg.errors.InvalidGrantor	changed	changed		inherited
+psycopg.errors.InvalidIndicatorParameterValue	changed	changed		inherited
+psycopg.errors.InvalidJsonText	changed	changed		inherited
+psycopg.errors.InvalidLocatorSpecification	changed	changed		inherited
+psycopg.errors.InvalidName	changed	changed		inherited
+psycopg.errors.InvalidObjectDefinition	changed	changed		inherited
+psycopg.errors.InvalidParameterValue	changed	changed		inherited
+psycopg.errors.InvalidPassword	changed	changed		inherited
+psycopg.errors.InvalidPrecedingOrFollowingSize	changed	changed		inherited
+psycopg.errors.InvalidPreparedStatementDefinition	changed	changed		inherited
+psycopg.errors.InvalidRecursion	changed	changed		inherited
+psycopg.errors.InvalidRegularExpression	changed	changed		inherited
+psycopg.errors.InvalidRoleSpecification	changed	changed		inherited
+psycopg.errors.InvalidRowCountInLimitClause	changed	changed		inherited
+psycopg.errors.InvalidRowCountInResultOffsetClause	changed	changed		inherited
+psycopg.errors.InvalidSavepointSpecification	changed	changed		inherited
+psycopg.errors.InvalidSchemaDefinition	changed	changed		inherited
+psycopg.errors.InvalidSchemaName	changed	changed		inherited
+psycopg.errors.InvalidSqlJsonSubscript	changed	changed		inherited
+psycopg.errors.InvalidSqlStatementName	changed	changed		inherited
+psycopg.errors.InvalidSqlstateReturned	changed	changed		inherited
+psycopg.errors.InvalidTableDefinition	changed	changed		inherited
+psycopg.errors.InvalidTablesampleArgument	changed	changed		inherited
+psycopg.errors.InvalidTablesampleRepeat	changed	changed		inherited
+psycopg.errors.InvalidTextRepresentation	changed	changed		inherited
+psycopg.errors.InvalidTimeZoneDisplacementValue	changed	changed		inherited
+psycopg.errors.InvalidTransactionInitiation	changed	changed		inherited
+psycopg.errors.InvalidTransactionState	changed	changed		inherited
+psycopg.errors.InvalidTransactionTermination	changed	changed		inherited
+psycopg.errors.InvalidUseOfEscapeCharacter	changed	changed		inherited
+psycopg.errors.InvalidXmlComment	changed	changed		inherited
+psycopg.errors.InvalidXmlContent	changed	changed		inherited
+psycopg.errors.InvalidXmlDocument	changed	changed		inherited
+psycopg.errors.InvalidXmlProcessingInstruction	changed	changed		inherited
+psycopg.errors.IoError	changed	changed		inherited
+psycopg.errors.LocatorException	changed	changed		inherited
+psycopg.errors.LockFileExists	changed	changed		inherited
+psycopg.errors.LockNotAvailable	changed	changed		inherited
+psycopg.errors.ModifyingSqlDataNotPermitted	changed	changed		inherited
+psycopg.errors.ModifyingSqlDataNotPermittedExt	changed	changed		inherited
+psycopg.errors.MoreThanOneSqlJsonItem	changed	changed		inherited
+psycopg.errors.MostSpecificTypeMismatch	changed	changed		inherited
+psycopg.errors.NameTooLong	changed	changed		inherited
+psycopg.errors.NoActiveSqlTransaction	changed	changed		inherited
+psycopg.errors.NoActiveSqlTransactionForBranchTransaction	changed	changed		inherited
+psycopg.errors.NoAdditionalDynamicResultSetsReturned	changed	changed		inherited
+psycopg.errors.NoData	changed	changed		inherited
+psycopg.errors.NoDataFound	changed	changed		inherited
+psycopg.errors.NoSqlJsonItem	changed	changed		inherited
+psycopg.errors.NonNumericSqlJsonItem	changed	changed		inherited
+psycopg.errors.NonUniqueKeysInAJsonObject	changed	changed		inherited
+psycopg.errors.NonstandardUseOfEscapeCharacter	changed	changed		inherited
+psycopg.errors.NotAnXmlDocument	changed	changed		inherited
+psycopg.errors.NotNullViolation	changed	changed		inherited
+psycopg.errors.NullValueNoIndicatorParameter	changed	changed		inherited
+psycopg.errors.NullValueNotAllowed	changed	changed		inherited
+psycopg.errors.NullValueNotAllowedExt	changed	changed		inherited
+psycopg.errors.NumericValueOutOfRange	changed	changed		inherited
+psycopg.errors.ObjectInUse	changed	changed		inherited
+psycopg.errors.ObjectNotInPrerequisiteState	changed	changed		inherited
+psycopg.errors.OperatorIntervention	changed	changed		inherited
+psycopg.errors.OutOfMemory	changed	changed		inherited
+psycopg.errors.PipelineAborted	changed	changed		inherited
+psycopg.errors.PlpgsqlError	changed	changed		inherited
+psycopg.errors.ProgramLimitExceeded	changed	changed		inherited
+psycopg.errors.ProhibitedSqlStatementAttempted	changed	changed		inherited
+psycopg.errors.ProhibitedSqlStatementAttemptedExt	changed	changed		inherited
+psycopg.errors.ProtocolViolation	changed	changed		inherited
+psycopg.errors.QueryCanceled	changed	changed		inherited
+psycopg.errors.RaiseException	changed	changed		inherited
+psycopg.errors.ReadOnlySqlTransaction	changed	changed		inherited
+psycopg.errors.ReadingSqlDataNotPermitted	changed	changed		inherited
+psycopg.errors.ReadingSqlDataNotPermittedExt	changed	changed		inherited
+psycopg.errors.ReservedName	changed	changed		inherited
+psycopg.errors.RestrictViolation	changed	changed		inherited
+psycopg.errors.SavepointException	changed	changed		inherited
+psycopg.errors.SchemaAndDataStatementMixingNotSupported	changed	changed		inherited
+psycopg.errors.SequenceGeneratorLimitExceeded	changed	changed		inherited
+psycopg.errors.SerializationFailure	changed	changed		inherited
+psycopg.errors.SingletonSqlJsonItemRequired	changed	changed		inherited
+psycopg.errors.SnapshotTooOld	changed	changed		inherited
+psycopg.errors.SqlJsonArrayNotFound	changed	changed		inherited
+psycopg.errors.SqlJsonItemCannotBeCastToTargetType	changed	changed		inherited
+psycopg.errors.SqlJsonMemberNotFound	changed	changed		inherited
+psycopg.errors.SqlJsonNumberNotFound	changed	changed		inherited
+psycopg.errors.SqlJsonObjectNotFound	changed	changed		inherited
+psycopg.errors.SqlJsonScalarRequired	changed	changed		inherited
+psycopg.errors.SqlRoutineException	changed	changed		inherited
+psycopg.errors.SqlStatementNotYetComplete	changed	changed		inherited
+psycopg.errors.SqlclientUnableToEstablishSqlconnection	changed	changed		inherited
+psycopg.errors.SqlserverRejectedEstablishmentOfSqlconnection	changed	changed		inherited
+psycopg.errors.SrfProtocolViolated	changed	changed		inherited
+psycopg.errors.StackedDiagnosticsAccessedWithoutActiveHandler	changed	changed		inherited
+psycopg.errors.StatementCompletionUnknown	changed	changed		inherited
+psycopg.errors.StatementTooComplex	changed	changed		inherited
+psycopg.errors.StringDataLengthMismatch	changed	changed		inherited
+psycopg.errors.StringDataRightTruncation	changed	changed		inherited
+psycopg.errors.SubstringError	changed	changed		inherited
+psycopg.errors.SyntaxError	changed	changed		inherited
+psycopg.errors.SyntaxErrorOrAccessRuleViolation	changed	changed		inherited
+psycopg.errors.SystemError	changed	changed		inherited
+psycopg.errors.TooManyArguments	changed	changed		inherited
+psycopg.errors.TooManyColumns	changed	changed		inherited
+psycopg.errors.TooManyConnections	changed	changed		inherited
+psycopg.errors.TooManyJsonArrayElements	changed	changed		inherited
+psycopg.errors.TooManyJsonObjectMembers	changed	changed		inherited
+psycopg.errors.TooManyRows	changed	changed		inherited
+psycopg.errors.TransactionIntegrityConstraintViolation	changed	changed		inherited
+psycopg.errors.TransactionResolutionUnknown	changed	changed		inherited
+psycopg.errors.TransactionRollback	changed	changed		inherited
+psycopg.errors.TransactionTimeout	changed	changed		inherited
+psycopg.errors.TriggerProtocolViolated	changed	changed		inherited
+psycopg.errors.TriggeredActionException	changed	changed		inherited
+psycopg.errors.TriggeredDataChangeViolation	changed	changed		inherited
+psycopg.errors.TrimError	changed	changed		inherited
+psycopg.errors.UndefinedColumn	changed	changed		inherited
+psycopg.errors.UndefinedFile	changed	changed		inherited
+psycopg.errors.UndefinedFunction	changed	changed		inherited
+psycopg.errors.UndefinedObject	changed	changed		inherited
+psycopg.errors.UndefinedParameter	changed	changed		inherited
+psycopg.errors.UndefinedTable	changed	changed		inherited
+psycopg.errors.UniqueViolation	changed	changed		inherited
+psycopg.errors.UnsafeNewEnumValueUsage	changed	changed		inherited
+psycopg.errors.UnterminatedCString	changed	changed		inherited
+psycopg.errors.UntranslatableCharacter	changed	changed		inherited
+psycopg.errors.WindowingError	changed	changed		inherited
+psycopg.errors.WithCheckOptionViolation	changed	changed		inherited
+psycopg.errors.WrongObjectType	changed	changed		inherited
+psycopg.errors.ZeroLengthCharacterString	changed	changed		inherited
+psycopg.errors._WaitTimeout	changed	changed		inherited
+psycopg.transaction.OutOfOrderTransactionNesting	changed	changed		inherited
