@@ -1,0 +1,158 @@
+"""Sends one exception through the pickling that a worker pool uses."""
+
+from __future__ import annotations
+
+import pickle
+import re
+import types
+import warnings
+from concurrent.futures.process import _ExceptionWithTraceback
+from dataclasses import dataclass, field
+from multiprocessing.reduction import ForkingPickler
+
+OK = "ok"
+CRASH = "crash"  # the pool breaks: loading fails in the parent, or the worker dies
+UNSENDABLE = "unsendable"  # dumping fails in the worker: a pickling error arrives instead
+CHANGED = "changed"  # it arrives, but with another message or without some data
+
+_DESCRIPTORS = (types.MemberDescriptorType, types.GetSetDescriptorType)
+_NOT_DATA = {"args", "characters_written"}
+_MISSING = object()
+
+
+def _worker_sets_traceback() -> bool:
+    """Whether this Python sets __traceback__ on the exception in the worker, which can fail."""
+    touched = []
+
+    class Probe(Exception):
+        def __setattr__(self, name, value):
+            touched.append(name)
+
+    try:
+        _ExceptionWithTraceback(Probe(), None)
+    except Exception:  # it is private and may change
+        pass
+    return "__traceback__" in touched
+
+
+_SETS_TRACEBACK = _worker_sets_traceback()
+
+
+@dataclass
+class Result:
+    cls: str
+    outcome: str
+    error_type: str = ""
+    error: str = ""  # may contain values of the exception
+    changes: list = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return self.outcome == OK
+
+    @property
+    def key(self) -> str:
+        """The line that stands for this result in a baseline file."""
+        return f"{self.cls} {self.outcome} {self.error_type or ','.join(self.changes)}"
+
+
+def class_name(cls: type) -> str:
+    return f"{cls.__module__}.{cls.__qualname__}"
+
+
+def state(exc: BaseException) -> dict:
+    """Data on the exception: its __dict__ plus slots and fields of compiled classes."""
+    found = {}
+    for klass in type(exc).__mro__:
+        for name, value in vars(klass).items():
+            if (
+                isinstance(value, _DESCRIPTORS)
+                and not name.startswith("__")
+                and name not in _NOT_DATA
+            ):
+                try:
+                    found[name] = getattr(exc, name)
+                except Exception:  # an unset slot
+                    pass
+    found.update(getattr(exc, "__dict__", None) or {})
+    return found
+
+
+def _text(exc: BaseException) -> str:
+    try:
+        text = str(exc)
+    except Exception as err:
+        text = f"<str failed: {type(err).__name__}>"
+    return re.sub(r"0x[0-9a-fA-F]+", "0x", text)
+
+
+def _same(a, b, depth: int = 0) -> bool:
+    """Compare plain values and containers; other objects count as equal if the type matches."""
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, (str, bytes, int, bool, type(None))):
+        return a == b
+    if isinstance(a, float):
+        return a == b or (a != a and b != b)
+    if isinstance(a, (set, frozenset)) and all(
+        isinstance(x, (str, bytes, int, float)) for x in a | b
+    ):
+        return a == b
+    if depth < 4:
+        if isinstance(a, (list, tuple)):
+            return len(a) == len(b) and all(_same(x, y, depth + 1) for x, y in zip(a, b))
+        if isinstance(a, dict):
+            if len(a) != len(b):
+                return False
+            try:
+                return all(k in b and _same(v, b[k], depth + 1) for k, v in a.items())
+            except Exception:
+                return True
+    return True
+
+
+def compare(sent: BaseException, got: object) -> list:
+    """Names of what differs. Values are left out because they may be secrets."""
+    if type(sent) is not type(got):
+        return ["type"]
+    changes = []
+    if _text(sent) != _text(got):
+        changes.append("message")
+    before, after = state(sent), state(got)
+    for name in sorted(set(before) | set(after), key=str):
+        if not _same(before.get(name, _MISSING), after.get(name, _MISSING)):
+            changes.append(f"attribute {name}")
+    return changes
+
+
+def check(exc: BaseException) -> Result:
+    """Pickle and unpickle `exc` as a process pool would, and report what arrives."""
+    name = class_name(type(exc))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        if _SETS_TRACEBACK:
+            try:  # an immutable exception, such as a frozen dataclass, kills the worker here
+                exc.__traceback__ = exc.__traceback__
+            except Exception as err:
+                return Result(
+                    name,
+                    CRASH,
+                    type(err).__name__,
+                    f"the worker cannot set __traceback__: {_text(err)}",
+                )
+        try:
+            data = bytes(ForkingPickler.dumps(exc))
+        except KeyboardInterrupt:
+            raise
+        except BaseException as err:
+            return Result(name, UNSENDABLE, type(err).__name__, _text(err))
+        try:
+            got = pickle.loads(data)
+            if isinstance(got, BaseException):
+                got.__cause__ = Exception()  # the executor sets the remote traceback here
+        except KeyboardInterrupt:
+            raise
+        except BaseException as err:
+            return Result(name, CRASH, type(err).__name__, _text(err))
+        changes = compare(exc, got)
+    return Result(name, CHANGED if changes else OK, changes=changes)

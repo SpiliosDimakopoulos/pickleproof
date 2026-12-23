@@ -1,0 +1,154 @@
+"""Runs the audit and the real pools in child processes, with time limits."""
+
+from __future__ import annotations
+
+import json
+import os
+import queue
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+def _spawn(module: str, *args: str, stdin=subprocess.DEVNULL, cwd=None):
+    env = dict(os.environ, PYTHONIOENCODING="utf-8")
+    # The child runs in an empty folder; what the caller could import must stay importable.
+    paths = [os.path.abspath(p or ".") for p in sys.path if p != ""]
+    env["PYTHONPATH"] = os.pathsep.join([*paths, os.getcwd()])
+    return subprocess.Popen(
+        [sys.executable, "-m", module, *args],
+        stdin=stdin,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        encoding="utf-8",
+        errors="replace",
+        env=env,
+        cwd=cwd,
+        creationflags=NO_WINDOW,
+        start_new_session=os.name != "nt",
+    )
+
+
+def _kill(process) -> None:
+    """Kill the child and everything it started."""
+    if os.name == "nt":
+        if process.poll() is None:
+            subprocess.run(
+                ["taskkill", "/T", "/F", "/PID", str(process.pid)],
+                capture_output=True,
+                creationflags=NO_WINDOW,
+            )
+    else:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+    process.kill()
+    process.wait()
+
+
+def _lines(process, silence: float, deadline: float):
+    """Yield the child's JSON lines until it ends, goes silent or runs out of time."""
+    lines: queue.Queue = queue.Queue()
+
+    def read():
+        for line in process.stdout:
+            lines.put(line)
+        lines.put(None)
+
+    threading.Thread(target=read, daemon=True).start()
+    while True:
+        try:
+            line = lines.get(timeout=max(0.1, min(silence, deadline - time.monotonic())))
+        except queue.Empty:
+            return
+        if line is None:
+            return
+        try:
+            yield json.loads(line)
+        except ValueError:
+            pass
+
+
+def audit(name: str, timeout: float = 240, silence: float = 60) -> dict:
+    """Import `name` in a child process and check its exception classes.
+
+    If a module or class hangs or kills the child, it starts again without it.
+    """
+    started = time.monotonic()
+    deadline = started + timeout
+    skip: list = []
+    while True:
+        rows, failed, modules, last, done, cut, fatal = {}, {}, 0, None, False, None, None
+        left = max(5.0, deadline - time.monotonic())
+        options = {"name": name, "skip": skip, "import_budget": left * 0.6}
+        folder = tempfile.mkdtemp()
+        child = _spawn("poolproof._audit", json.dumps(options), cwd=folder)
+        for event in _lines(child, silence, deadline):
+            kind = event.pop("event")
+            if kind == "import":
+                modules, last = modules + 1, event["module"]
+            elif kind == "failed":
+                failed[event["module"]] = event["why"]
+            elif kind == "check":
+                last = event["cls"]
+            elif kind == "class":
+                rows[event["cls"]] = event
+            elif kind == "fix":
+                rows[event.pop("cls")].update(event)
+            elif kind == "cut":
+                cut = event["module"]
+            elif kind == "fatal":
+                fatal = event["why"]
+            elif kind == "done":
+                done = True
+        _kill(child)
+        shutil.rmtree(folder, ignore_errors=True)
+        if (
+            done
+            or fatal
+            or len(skip) >= 5
+            or last is None
+            or time.monotonic() >= deadline
+            or last == name
+        ):
+            break
+        skip.append(last)
+    if not done and not fatal:
+        fatal = (
+            f"stopped at {last} after {time.monotonic() - started:.0f} s"
+            if last
+            else "the child process did not start"
+        )
+    return {
+        "package": name,
+        "modules": modules,
+        "failed_imports": failed,
+        "import_cut_at": cut,
+        "error": fatal,
+        "seconds": round(time.monotonic() - started, 1),
+        "classes": list(rows.values()),
+    }
+
+
+def prove(classes: list, jobs: int = 3, mp_pool: bool = False, timeout: float = 600) -> dict:
+    """Raise each class in a real pool; returns the results by class name."""
+    if not classes:
+        return {}
+    todo = [
+        {"cls": c["cls"], "module": c.get("module") or c["cls"].rpartition(".")[0], "how": c["how"]}
+        for c in classes
+    ]
+    child = _spawn("poolproof._prove", stdin=subprocess.PIPE)
+    child.stdin.write(json.dumps({"classes": todo, "jobs": jobs, "mp_pool": mp_pool}))
+    child.stdin.close()
+    deadline = time.monotonic() + timeout
+    found = {row["cls"]: row for row in _lines(child, timeout, deadline)}
+    _kill(child)
+    return found

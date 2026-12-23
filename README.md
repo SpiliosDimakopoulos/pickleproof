@@ -1,0 +1,103 @@
+# poolproof
+
+Finds exceptions that cannot get back from a worker process.
+
+When a `ProcessPoolExecutor` worker raises an exception, it is pickled, sent to the parent and
+unpickled there. For a class like this one the last step fails, because pickle calls
+`ApiError(message)` without `response`:
+
+```python
+class ApiError(Exception):
+    def __init__(self, message, *, response):
+        super().__init__(message)
+        self.response = response
+```
+
+The executor then stops working. You get `BrokenProcessPool: A process in the process pool was
+terminated abruptly` for every task still in it, and nothing about the `ApiError`. With
+`multiprocessing.Pool` the call never returns.
+
+poolproof lists such classes in a package, shows that they really break a pool, and suggests a fix
+that it has tried on them.
+
+## Install
+
+    pip install git+https://github.com/SpiliosDimakopoulos/poolproof
+
+It needs Python 3.9 or later and has no dependencies.
+
+## Checking a package
+
+This is groq 1.7.0, shortened:
+
+```
+$ poolproof groq
+groq: 16 exception classes. 2 fine, 14 crash, 0 cannot be sent, 0 changed, 0 not checked.
+94 modules imported, 0 failed. 11.2 s.
+
+Crash: ProcessPoolExecutor breaks and multiprocessing.Pool may hang
+  groq.APIStatusError
+  groq.RateLimitError
+      TypeError: APIStatusError.__init__() missing 2 required keyword-only arguments: 'response' and 'body'
+      in a real pool, APIStatusError: breaks the pool
+
+Suggested fix, tried on each class counted here:
+  on groq.GroqError: fixes 13 classes
+
+    def _rebuild(cls, args, state):
+        exc = cls.__new__(cls, *args)
+        exc.__dict__.update(state)
+        return exc
+
+    class GroqError(...):
+        def __reduce__(self):
+            return _rebuild, (type(self), self.args, self.__dict__)
+```
+
+The command imports every module of the package in a child process and creates each exception class
+with made-up arguments. "Cannot be sent" means that the worker fails to pickle the exception, so a
+pickling error arrives instead. "Changed" means that it arrives with a different message or without
+some of its data; this is only a warning. Classes it could not create are listed as "not checked".
+
+The exit code is 1 if a class crashes or cannot be sent. To start using it in CI on a package that
+already has some, save them first and only new ones will count:
+
+    poolproof mypackage --write-baseline poolproof.txt
+    poolproof mypackage --baseline poolproof.txt
+
+## Checking the errors in your tests
+
+poolproof is also a pytest plugin. Once installed, it checks the exceptions your tests catch with
+`pytest.raises` or `assertRaises` and lists the bad ones after the run. By default it only reports.
+To make the run fail:
+
+```ini
+[pytest]
+poolproof = fail
+poolproof_baseline = poolproof.txt
+```
+
+The baseline is optional and is written by `pytest --poolproof-write-baseline=poolproof.txt`.
+`pytest --poolproof=off` turns the plugin off.
+
+The plugin sees fewer classes than the command, but with real contents. An exception that keeps an
+open connection or a lock is only found this way. Its report does not include the values held by
+the exceptions.
+
+A single exception can be checked with `poolproof.check(exc).ok`.
+
+## Limits
+
+The command imports the package, so do not run it on code you do not trust. It does not see classes
+created at run time or in modules that fail to import. Since the arguments are made up, a class can
+also fail on real data that poolproof did not think of.
+
+The suggested fix was tried on the listed classes, not on subclasses defined elsewhere. Read it
+before using it.
+
+[benchmark](https://github.com/SpiliosDimakopoulos/poolproof/tree/main/benchmark) has the results
+for 51 packages, checked against real process pools, and a comparison with flake8-bugbear's B042.
+
+## License
+
+MIT

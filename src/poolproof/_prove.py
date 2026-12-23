@@ -1,0 +1,122 @@
+"""Raises exceptions in a real process pool and records what the parent gets."""
+
+from __future__ import annotations
+
+import concurrent.futures as cf
+import importlib
+import json
+import multiprocessing as mp
+import os
+import sys
+import threading
+import time
+
+_ONCE = 60
+
+
+def find_class(key: str, module: str):
+    """`key` is module.qualname, and the qualname may have dots of its own."""
+    target = importlib.import_module(module)
+    for part in key[len(module) + 1 :].split("."):
+        target = getattr(target, part)
+    return target
+
+
+def prepare(key: str, module: str, fix_on: tuple | None) -> None:
+    """Pool initializer. Imports the class, so that a slow import does not look like a hang."""
+    null = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(null, 1)
+    os.dup2(null, 2)
+    find_class(key, module)
+    if fix_on:
+        from ._fix import apply
+
+        apply(find_class(*fix_on))
+
+
+def throw(key: str, module: str, how: str) -> None:
+    from ._fix import instance
+
+    raise instance(find_class(key, module), how)
+
+
+def _kill(pool: cf.ProcessPoolExecutor) -> None:
+    for process in list((getattr(pool, "_processes", None) or {}).values()):
+        process.kill()
+    pool.shutdown(wait=False, cancel_futures=True)
+
+
+def in_executor(key: str, module: str, how: str, fix_on: tuple | None = None) -> str:
+    pool = cf.ProcessPoolExecutor(
+        1, mp_context=mp.get_context("spawn"), initializer=prepare, initargs=(key, module, fix_on)
+    )
+    try:
+        try:
+            pool.submit(abs, -1).result(180)
+        except BaseException as err:
+            return f"not proven: the worker did not start ({type(err).__name__})"
+        try:
+            pool.submit(throw, key, module, how).result(_ONCE)
+            return "not proven: nothing was raised"
+        except cf.process.BrokenProcessPool:
+            return "breaks the pool"
+        except cf.TimeoutError as err:
+            if type(err).__module__ + "." + type(err).__qualname__ != key:
+                return "hangs"
+        except BaseException as err:
+            got = f"{type(err).__module__}.{type(err).__qualname__}"
+            if got != key:
+                return f"arrives as {type(err).__name__}"
+        try:
+            pool.submit(abs, -1).result(_ONCE)
+        except BaseException:
+            return "breaks the pool"
+        return "arrives"
+    finally:
+        _kill(pool)
+
+
+def in_mp_pool(key: str, module: str, how: str, wait: float = 12) -> str:
+    pool = mp.get_context("spawn").Pool(1, prepare, (key, module, None))
+    try:
+        pool.apply_async(abs, (-1,)).get(180)
+        try:
+            pool.apply_async(throw, (key, module, how)).get(wait)
+        except mp.TimeoutError:
+            return f"hangs (no answer in {wait:.0f} s)"
+        except BaseException as err:
+            return f"arrives as {type(err).__name__}"
+        return "not proven: nothing was raised"
+    finally:
+        for process in pool._pool:
+            process.kill()
+        threading.Thread(
+            target=pool.terminate, daemon=True
+        ).start()  # stops it starting new workers
+
+
+def main() -> None:
+    options = json.loads(sys.stdin.read())
+    out = os.fdopen(os.dup(1), "w", encoding="utf-8")
+    null = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(null, 1)
+    os.dup2(null, 2)
+
+    def one(job: dict) -> dict:
+        args = job["cls"], job["module"], job["how"]
+        started = time.monotonic()
+        found = {"cls": job["cls"], "proof": in_executor(*args)}
+        if options.get("mp_pool"):
+            found["mp_pool"] = in_mp_pool(*args)
+        found["seconds"] = round(time.monotonic() - started, 1)
+        return found
+
+    with cf.ThreadPoolExecutor(options.get("jobs") or 3) as threads:
+        for done in cf.as_completed([threads.submit(one, job) for job in options["classes"]]):
+            out.write(json.dumps(done.result()) + "\n")
+            out.flush()
+    os._exit(0)
+
+
+if __name__ == "__main__":
+    main()

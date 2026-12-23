@@ -1,0 +1,274 @@
+"""Checks the exceptions that a test suite catches with `pytest.raises` or `assertRaises`.
+
+Findings are listed after the run. With `--poolproof=fail`, or `poolproof = fail` in the ini file,
+an exception of the project that breaks a pool or cannot be sent fails the run.
+"""
+
+from __future__ import annotations
+
+import importlib.metadata
+import os
+import re
+import sys
+import unittest.case
+from collections import Counter
+
+import pytest
+
+from ._check import CHANGED, CRASH, OK, UNSENDABLE, check, class_name
+from .cli import read_baseline, write_baseline
+
+_PER_CLASS = 20  # instances to check, as they may hold different data
+# Messages written by Python itself, which contain names but no values.
+_PYTHON_SAYS = re.compile(
+    r"[\w.<>]+\(\) (missing \d+ required [\w -]+: [\w', ]+|takes [\w ]+ but \d+ [\w ]+"
+    r"|got an unexpected keyword argument '\w+')"
+    r"|cannot pickle '[\w.]+' object"
+)
+_TEST_FILE = re.compile(
+    r"(^|[\\/])(tests?|testing)[\\/]|(^|[\\/])(test_[^\\/]*|[^\\/]*_test|conftest)\.py$"
+)
+
+
+def pytest_addoption(parser):
+    help_text = "check that caught exceptions survive a process pool: report (default), fail or off"
+    parser.getgroup("poolproof").addoption(
+        "--poolproof", choices=("report", "fail", "off"), default=None, help=help_text
+    )
+    parser.getgroup("poolproof").addoption(
+        "--poolproof-write-baseline",
+        metavar="FILE",
+        default=None,
+        help="save today's findings as known",
+    )
+    parser.addini("poolproof", help_text, default="report")
+    parser.addini(
+        "poolproof_baseline", "file with known findings, relative to the root folder", default=""
+    )
+
+
+def pytest_configure(config):
+    mode = config.getoption("--poolproof") or config.getini("poolproof")
+    if mode not in ("report", "fail", "off"):
+        raise pytest.UsageError(f"poolproof must be report, fail or off, not {mode!r}")
+    if mode != "off":
+        config.pluginmanager.register(Watcher(config, mode), "poolproof-watcher")
+
+
+class Watcher:
+    def __init__(self, config, mode: str):
+        self.config, self.mode = config, mode
+        self.root = os.path.realpath(str(config.rootpath))
+        self.names = _own_names(self.root)
+        self.seen = Counter()
+        self.pending: list = []  # found in this process, waiting for the next test report
+        self.found: dict = {}  # on the controller: key -> finding
+        self.checked: set = set()
+        self.busy = False
+        self.undo: list = []
+        self._patch()
+
+    def _patch(self):
+        wrapped = set()
+        for module, names in (
+            ("_pytest.raises", ("RaisesExc", "RaisesGroup")),
+            ("_pytest.python_api", ("RaisesContext",)),
+        ):
+            for name in names:
+                cls = getattr(sys.modules.get(module), name, None)
+                if cls is not None and cls not in wrapped and "__exit__" in vars(cls):
+                    wrapped.add(cls)
+                    self._wrap_exit(cls)
+        self._wrap_exit(unittest.case._AssertRaisesContext)
+        if "_pytest.raises" not in sys.modules:
+            self._wrap_old_raises()
+
+    def _wrap_exit(self, cls):
+        original = cls.__exit__
+
+        def __exit__(context, exc_type, exc, tb):
+            caught = original(context, exc_type, exc, tb)
+            if caught and exc is not None:
+                self.look(exc)
+            return caught
+
+        cls.__exit__ = __exit__
+        self.undo.append(lambda: setattr(cls, "__exit__", original))
+
+    def _wrap_old_raises(self):
+        """Before pytest 8.4 `raises(Error, func)` did not go through the context manager."""
+        original = pytest.raises
+
+        def raises(expected_exception, *args, **kwargs):
+            info = original(expected_exception, *args, **kwargs)
+            if args:
+                self.look(info.value)
+            return info
+
+        pytest.raises = raises
+        self.undo.append(lambda: setattr(pytest, "raises", original))
+
+    def pytest_unconfigure(self):
+        while self.undo:
+            self.undo.pop()()
+
+    def look(self, exc: BaseException) -> None:
+        """Check one exception. Errors in here must not affect the test."""
+        if self.busy:
+            return
+        self.busy = True
+        try:
+            cls = type(exc)
+            name = class_name(cls)
+            if self.seen[name] >= _PER_CLASS:
+                return
+            self.seen[name] += 1
+            owner = self._owner(cls)
+            if owner is None:
+                return
+            result = check(exc)
+            if result.outcome == UNSENDABLE and re.search(r"[Mm]ock|test\S*<locals>", result.error):
+                return  # a mock on the exception, not the exception itself
+            self.pending.append(
+                {
+                    "cls": name,
+                    "owner": owner,
+                    "outcome": result.outcome,
+                    "key": result.key,
+                    "error_type": result.error_type,
+                    "changes": [str(c) for c in result.changes],
+                    "error": _safe_text(result),
+                }
+            )
+        except Exception:
+            pass
+        finally:
+            self.busy = False
+
+    def _owner(self, cls):
+        """Return "project", "dependency", or None for builtins and classes defined in tests."""
+        top = (cls.__module__ or "").partition(".")[0]
+        if (
+            "<locals>" in cls.__qualname__
+            or top in ("builtins", "__main__")
+            or top in getattr(sys, "stdlib_module_names", ())
+        ):
+            return None
+        path = getattr(sys.modules.get(cls.__module__), "__file__", None) or ""
+        inside = (
+            os.path.relpath(os.path.realpath(path), self.root)
+            if path and _same_drive(path, self.root)
+            else ".."
+        )
+        outside = inside.startswith("..") or "site-packages" in inside
+        if not outside and _TEST_FILE.search(inside):
+            return None
+        return "project" if top in self.names or not outside else "dependency"
+
+    # Findings go out on the test report, which xdist passes on to the controller.
+
+    @pytest.hookimpl(hookwrapper=True)
+    def pytest_runtest_makereport(self):
+        outcome = yield
+        if self.pending:
+            outcome.get_result().poolproof = self.pending
+            self.pending = []
+
+    def pytest_runtest_logreport(self, report):
+        for finding in getattr(report, "poolproof", ()):
+            self.checked.add(finding["cls"])
+            if finding["outcome"] != OK:
+                self.found.setdefault(finding["key"], {**finding, "test": report.nodeid})
+
+    def _faults(self):
+        path = self.config.getini("poolproof_baseline")
+        known = read_baseline(os.path.join(self.root, path)) if path else set()
+        return [
+            f
+            for f in self.found.values()
+            if f["outcome"] != CHANGED and f["owner"] == "project" and f["key"] not in known
+        ]
+
+    @pytest.hookimpl(trylast=True)
+    def pytest_sessionfinish(self, session):
+        if hasattr(self.config, "workerinput"):
+            return
+        target = self.config.getoption("--poolproof-write-baseline")
+        if target:
+            write_baseline(
+                target,
+                {
+                    f["key"]
+                    for f in self.found.values()
+                    if f["outcome"] != CHANGED and f["owner"] == "project"
+                },
+            )
+        elif self.mode == "fail" and session.exitstatus == 0 and self._faults():
+            session.exitstatus = pytest.ExitCode.TESTS_FAILED
+
+    def pytest_terminal_summary(self, terminalreporter):
+        if not self.found:
+            return
+        faults = self._faults()
+        changed = [
+            f for f in self.found.values() if f["outcome"] == CHANGED and f["owner"] == "project"
+        ]
+        others = sorted(
+            {
+                f["cls"]
+                for f in self.found.values()
+                if f["owner"] == "dependency" and f["outcome"] == CRASH
+            }
+        )
+        if not (faults or changed or others):
+            return
+        write = terminalreporter.write_line
+        terminalreporter.section("poolproof")
+        for finding in sorted(faults, key=lambda f: f["key"]):
+            what = (
+                "breaks a process pool"
+                if finding["outcome"] == CRASH
+                else "cannot be sent from a worker"
+            )
+            write(f"{finding['cls']} {what}: {finding['error_type']}{finding['error']}")
+            write(f"    raised in {finding['test']}")
+        for finding in sorted(changed, key=lambda f: f["key"]):
+            write(f"{finding['cls']} arrives changed: {', '.join(finding['changes'][:6])}")
+        if others:
+            write(f"From your dependencies, also break a pool: {', '.join(others)}")
+        write(f"{len(self.checked)} exception classes seen by your tests were checked.")
+        packages = sorted({f["cls"].partition(".")[0] for f in faults})
+        if packages:
+            write(f"For a proof and a fix: poolproof {packages[0]}")
+
+
+def _safe_text(result) -> str:
+    """The error message if it has no values in it; others may contain a token or a header."""
+    match = result.error_type == "TypeError" and _PYTHON_SAYS.fullmatch(result.error)
+    return ": " + result.error[:200] if match else ""
+
+
+def _same_drive(a: str, b: str) -> bool:
+    return os.path.splitdrive(os.path.realpath(a))[0].lower() == os.path.splitdrive(b)[0].lower()
+
+
+def _own_names(root: str) -> set:
+    """Import names of the project, when its tests run against an installed copy."""
+    try:
+        with open(os.path.join(root, "pyproject.toml"), encoding="utf-8") as file:
+            match = re.search(
+                r"^\[(?:project|tool\.poetry)\]\s*$.*?^name\s*=\s*[\"']([^\"']+)",
+                file.read(),
+                re.M | re.S,
+            )
+        if not match:
+            return set()
+        files = importlib.metadata.distribution(match[1]).files or []
+        tops = {
+            f.parts[0].partition(".")[0]
+            for f in files
+            if f.suffix in (".py", ".pyd", ".so") and f.parts[0] != ".."
+        }
+        return tops - {"tests", "test", "__pycache__"}
+    except Exception:
+        return set()

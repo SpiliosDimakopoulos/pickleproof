@@ -1,0 +1,148 @@
+import pytest
+
+LIB = """
+class Broken(Exception):
+    def __init__(self, message, *, token):
+        super().__init__(message)
+        self.token = token
+
+class Good(Exception):
+    pass
+
+class Quoting(Exception):
+    def __init__(self, token):
+        super().__init__(token)
+        if token != "sk-secret" or getattr(Quoting, "made", False):
+            raise ValueError("bad token " + token)
+        Quoting.made = True
+"""
+SUITE = """
+import unittest
+import pytest
+from pytest import raises
+import lib
+
+def boom():
+    raise lib.Broken("m", token="sk-secret")
+
+def quoting():
+    raise lib.Quoting("sk-secret")
+"""
+FORMS = {
+    "with": """
+def test_a():
+    with pytest.raises(lib.Broken): boom()
+""",
+    "alias": """
+def test_a():
+    with raises(lib.Broken, match='m'): boom()
+""",
+    "callable": """
+def test_a():
+    pytest.raises(lib.Broken, boom)
+""",
+    "unittest": """
+class T(unittest.TestCase):
+    def test_a(self):
+        with self.assertRaises(lib.Broken): boom()
+""",
+    "unittest callable": """
+class T(unittest.TestCase):
+    def test_a(self):
+        self.assertRaises(lib.Broken, boom)
+""",
+    "fixture": """
+@pytest.fixture
+def f():
+    with raises(lib.Broken): boom()
+
+def test_a(f): pass
+""",
+}
+
+
+@pytest.fixture
+def run(pytester):
+    def run(body, *args, runner="runpytest_subprocess"):
+        pytester.makepyfile(lib=LIB, test_suite=SUITE + "\n" + body)
+        return getattr(pytester, runner)(*args)
+
+    return run
+
+
+@pytest.mark.parametrize("form", FORMS)
+def test_sees_every_way_to_catch(run, form):
+    result = run(FORMS[form])
+    result.assert_outcomes(passed=1)
+    result.stdout.fnmatch_lines(
+        ["lib.Broken breaks a process pool: TypeError: *token*", "*raised in test_suite.py::*"]
+    )
+    assert result.ret == 0
+
+
+def test_fail_mode_and_baseline(run, pytester):
+    assert run(FORMS["with"], "--poolproof=fail").ret == 1
+    assert run(FORMS["with"], "--poolproof-write-baseline=known.txt").ret == 0
+    pytester.makeini("[pytest]\npoolproof = fail\npoolproof_baseline = known.txt")
+    result = run(FORMS["with"])
+    assert result.ret == 0
+    result.stdout.no_fnmatch_line("*breaks a process pool*")
+
+
+def test_xdist(run):
+    pytest.importorskip("xdist")
+    result = run(
+        FORMS["with"]
+        + "\n\ndef test_b():\n    raises(lib.Good, lambda: (_ for _ in ()).throw(lib.Good()))",
+        "-n2",
+        "--poolproof=fail",
+    )
+    result.assert_outcomes(passed=2)
+    result.stdout.fnmatch_lines(["lib.Broken breaks*", "2 exception classes*"])
+    assert result.ret == 1
+
+
+def test_values_are_never_printed(run):
+    result = run("def test_a():\n    raises(lib.Quoting, quoting)")
+    result.stdout.fnmatch_lines(["lib.Quoting breaks a process pool: ValueError"])
+    assert "sk-secret" not in result.stdout.str()
+
+
+def test_type_errors_are_quoted_only_when_python_wrote_them():
+    from poolproof._check import Result
+    from poolproof.pytest_plugin import _safe_text
+
+    shown = "A.__init__() missing 2 required keyword-only arguments: 'response' and 'body'"
+    assert shown in _safe_text(Result("a", "crash", "TypeError", shown))
+    for error in ("cannot pickle Authorization argument sk-secret", "bad argument sk-secret"):
+        assert _safe_text(Result("a", "crash", "TypeError", error)) == ""
+
+
+def test_silent_when_clean_or_off(run):
+    clean = run(
+        "def test_a():\n    with raises(lib.Good): raise lib.Good('x')\n\ndef test_b():\n    with raises(ValueError): int('x')"
+    )
+    assert (
+        "poolproof" not in clean.stdout.str().split("test session starts")[1].split("collected")[1]
+    )
+    assert "lib.Broken" not in run(FORMS["with"], "--poolproof=off").stdout.str()
+
+
+def test_patches_are_undone(run):
+    before = pytest.raises
+    exits = [vars(c).get("__exit__") for c in _contexts()]
+    run(FORMS["with"], runner="runpytest_inprocess")
+    assert pytest.raises is before and [vars(c).get("__exit__") for c in _contexts()] == exits
+
+
+def _contexts():
+    import unittest.case
+
+    return [type(pytest.raises(ValueError)), unittest.case._AssertRaisesContext]
+
+
+def test_failing_raises_still_fails(run):
+    result = run(
+        "def test_a():\n    with raises(KeyError): boom()\n\ndef test_b():\n    with raises(KeyError): pass"
+    )
+    result.assert_outcomes(failed=2)

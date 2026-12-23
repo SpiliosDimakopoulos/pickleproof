@@ -1,0 +1,403 @@
+"""Builds an exception from the signature of its class, with made-up arguments."""
+
+from __future__ import annotations
+
+import collections.abc as abc
+import datetime
+import enum
+import inspect
+import pathlib
+import pickle
+import sys
+import typing
+import uuid
+
+
+class Unbuilt(Exception):
+    pass
+
+
+class StandIn:
+    """Stands for a response, a node or another object: has any attribute and can be pickled."""
+
+    def __init__(self, name="v"):
+        self.__dict__["_name"] = name
+
+    def __reduce__(self):
+        return StandIn, (self.__dict__.get("_name", "v"),)
+
+    def __getattr__(self, name):
+        if name.startswith("__"):
+            raise AttributeError(name)
+        return StandIn(name)
+
+    def __call__(self, *args, **kwargs):
+        return StandIn("v")
+
+    def __getitem__(self, key):
+        if isinstance(key, int) and key > 0:
+            raise IndexError(key)
+        return StandIn("v")
+
+    def __iter__(self):
+        return iter(())
+
+    def __len__(self):
+        return 1
+
+    def __contains__(self, item):
+        return False
+
+    def __int__(self):
+        return 7
+
+    __index__ = __int__
+
+    def __float__(self):
+        return 7.0
+
+    def __eq__(self, other):
+        return isinstance(other, StandIn) and str(self) == str(other)
+
+    def __hash__(self):
+        return hash(str(self))
+
+    def __lt__(self, other):
+        return False
+
+    __gt__ = __le__ = __ge__ = __lt__
+
+    def __add__(self, other):
+        return str(self) + str(other)
+
+    def __radd__(self, other):
+        return str(other) + str(self)
+
+    def __str__(self):
+        return self.__dict__.get("_name", "v")
+
+    def __repr__(self):
+        return f"<{self}>"
+
+    def __format__(self, spec):
+        return str(self)
+
+
+_SIMPLE = {
+    str: "v", int: 7, float: 7.5, bool: True, bytes: b"v", complex: 7j, object: "v",
+    pathlib.Path: pathlib.PurePosixPath("v"), pathlib.PurePath: pathlib.PurePosixPath("v"),
+    datetime.datetime: datetime.datetime(2020, 1, 1), datetime.date: datetime.date(2020, 1, 1),
+    datetime.timedelta: datetime.timedelta(7), uuid.UUID: uuid.UUID(int=7),
+}  # fmt: skip
+_INT_NAMES = {
+    "code",
+    "status",
+    "status_code",
+    "lineno",
+    "line",
+    "pos",
+    "errno",
+    "index",
+    "count",
+    "retry_after",
+}
+_DICT_NAMES = {
+    "body",
+    "headers",
+    "kwargs",
+    "error_response",
+    "params",
+    "context",
+    "data",
+    "info",
+    "details",
+}
+_EXC_NAMES = {
+    "exc",
+    "cause",
+    "original_exception",
+    "exception",
+    "orig",
+    "original_error",
+    "inner_exception",
+}
+
+
+def _http(name: str, annotation: str):
+    """A real httpx or requests object where the package uses one."""
+    is_request = name in ("request", "req") or annotation.endswith("Request")
+    if not (is_request or name in ("response", "resp") or annotation.endswith("Response")):
+        return None
+    httpx, requests = sys.modules.get("httpx"), sys.modules.get("requests")
+    if httpx is not None and "requests" not in annotation:
+        request = httpx.Request("GET", "http://localhost/")
+        return request if is_request else httpx.Response(400, request=request)
+    if requests is not None:
+        return requests.PreparedRequest() if is_request else requests.Response()
+    return StandIn(name)
+
+
+def _from_type(tp, name: str, keys):
+    """A value for the annotation, or None if it does not help."""
+    if tp is typing.Any:
+        return None
+    origin = typing.get_origin(tp)
+    if origin is typing.Union or (
+        origin is not None and getattr(origin, "__name__", "") == "UnionType"
+    ):
+        for arg in typing.get_args(tp):
+            if arg is not type(None):
+                value = _from_type(arg, name, keys)
+                if value is not None:
+                    return value
+        return None
+    if origin is typing.Literal:
+        return typing.get_args(tp)[0]
+    if origin is typing.Annotated:
+        return _from_type(typing.get_args(tp)[0], name, keys)
+    base = origin or tp
+    if not isinstance(base, type):
+        return None
+    if base in _SIMPLE:
+        return _SIMPLE[base]
+    if issubclass(base, enum.Enum):
+        return next(iter(base), None)
+    if issubclass(base, BaseException):
+        return ValueError("v")
+    if base is type:
+        return str
+    if base is abc.Callable:
+        return len
+    if issubclass(base, (dict, abc.Mapping)):
+        return {"k": "v", **{k: "v" for k in keys}}
+    if issubclass(base, (list, abc.MutableSequence)) or base in (
+        abc.Sequence,
+        abc.Iterable,
+        abc.Collection,
+        abc.Iterator,
+    ):
+        args = typing.get_args(tp)
+        inner = _from_type(args[0], name, keys) if args else None
+        return ["v" if inner is None else inner]
+    if issubclass(base, tuple):
+        return ("v",)
+    if issubclass(base, (set, frozenset, abc.Set)):
+        return base(["v"]) if base in (set, frozenset) else {"v"}
+    return StandIn(name)
+
+
+def _guess(param: inspect.Parameter, hints: dict, plan: str, keys):
+    name = param.name.lower()
+    raw = param.annotation
+    text = (
+        ""
+        if raw is param.empty
+        else (raw if isinstance(raw, str) else getattr(raw, "__name__", str(raw)))
+    )
+    value = _http(name, text)
+    if value is None and param.name in hints:
+        value = _from_type(hints[param.name], name, keys)
+    if value is not None and not (plan == "stand-ins" and isinstance(value, str)):
+        return value
+    if plan == "stand-ins":
+        return StandIn(name)
+    if plan == "lists":
+        return ["v"]
+    if plan == "ints":
+        return 7
+    if plan == "dicts":
+        return {"k": "v", **{k: "v" for k in keys}}
+    if plan == "types":
+        return str
+    if plan == "errors":
+        return ValueError("v")
+    if param.default is not param.empty and param.default is not None:
+        default = param.default
+        if isinstance(default, bool):
+            return not default
+        if type(default) in _SIMPLE:
+            return _SIMPLE[type(default)]
+        if isinstance(default, (list, tuple)):
+            return type(default)(["v"]) if type(default) in (list, tuple) else default
+        if isinstance(default, enum.Enum):
+            return default
+    low = text.lower()
+    if low.startswith("int") or name in _INT_NAMES:
+        return 7
+    if "dict" in low or "mapping" in low or name in _DICT_NAMES:
+        return {"k": "v", **{k: "v" for k in keys}}
+    if low.startswith(("list", "sequence", "iterable", "tuple")) or name in (
+        "errors",
+        "exceptions",
+    ):
+        return ["v"]
+    if "exception" in low or name in _EXC_NAMES:
+        return ValueError("v")
+    return "v"
+
+
+_PLANS = ("plain", "stand-ins", "dicts", "lists", "ints", "errors", "types")
+
+
+def _constructor(cls: type):
+    """The __init__ or __new__ that decides which arguments the class takes."""
+    found = []
+    for name in ("__init__", "__new__"):
+        for klass in cls.__mro__:
+            if name in vars(klass):
+                if klass.__module__ != "builtins":
+                    func = vars(klass)[name]
+                    found.append(getattr(func, "__func__", func))
+                break
+    best = None
+    for func in found:
+        try:
+            params = list(inspect.signature(func).parameters.values())[1:]
+        except (TypeError, ValueError):
+            return func, None
+        needed = sum(
+            p.default is p.empty and p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD) for p in params
+        )
+        if best is None or needed > best[0]:
+            best = (needed, func, params)
+    return (best[1], best[2]) if best else (None, [])
+
+
+def _builtin_args(cls: type):
+    if issubclass(cls, UnicodeDecodeError):
+        return ("utf-8", b"v", 0, 1, "v")
+    if issubclass(cls, UnicodeEncodeError):
+        return ("utf-8", "v", 0, 1, "v")
+    if issubclass(cls, UnicodeTranslateError):
+        return ("v", 0, 1, "v")
+    group = getattr(sys.modules["builtins"], "BaseExceptionGroup", None)
+    if group is not None and issubclass(cls, group):
+        return ("v", [ValueError("v")])
+    return ("v",)
+
+
+def _pickles(value) -> bool:
+    try:
+        pickle.loads(pickle.dumps(value))
+        return True
+    except Exception:
+        return False
+
+
+def _attempt(cls, func, params, hints, plan, optional):
+    """Call the class. If it raises KeyError for a missing keyword, add that and try again."""
+    takes_kwargs = any(p.kind is p.VAR_KEYWORD for p in params)
+    keys: list = []
+    while True:
+        args, kwargs = [], {k: "v" for k in keys} if takes_kwargs else {}
+        for p in params:
+            if p.kind in (p.VAR_POSITIONAL, p.VAR_KEYWORD) or (
+                p.default is not p.empty and p.name not in optional
+            ):
+                continue
+            value = _guess(p, hints, plan, keys)
+            if not _pickles(value):
+                value = StandIn(p.name)
+            if p.kind is p.KEYWORD_ONLY or (
+                p.default is not p.empty and p.kind is not p.POSITIONAL_ONLY
+            ):
+                kwargs[p.name] = value
+            else:
+                args.append(value)
+        if (
+            not args
+            and any(p.kind is p.VAR_POSITIONAL for p in params)
+            and not (takes_kwargs and keys)
+        ):
+            args = list(_builtin_args(cls))
+        try:
+            exc = cls(*args, **kwargs)
+            str(exc)
+            return exc
+        except KeyError as err:
+            key = err.args[0] if err.args else None
+            if not isinstance(key, str) or key in keys or len(keys) > 20:
+                raise
+            keys.append(key)
+
+
+def build(cls: type):
+    """Yield ("required", exc) and, if there are optional arguments, ("optional", exc)."""
+    func, params = _constructor(cls)
+    if params is None:  # compiled code without a signature
+        for count in (1, 0, 2, 3, 4, 5, 6):
+            for value in ("v", 7, StandIn()):
+                try:
+                    exc = cls(*[value] * count)
+                    str(exc)
+                except Exception as err:
+                    last = err
+                    continue
+                yield "required", exc
+                return
+        raise Unbuilt(f"no signature; {type(last).__name__}: {last}")
+    if func is None:
+        yield "required", cls(*_builtin_args(cls))
+        return
+    try:
+        hints = typing.get_type_hints(func)
+    except Exception:
+        hints = {}
+        for name, value in getattr(func, "__annotations__", {}).items():
+            try:  # one unresolvable name must not hide the others
+                hints[name] = (
+                    eval(value, vars(sys.modules[func.__module__]))
+                    if isinstance(value, str)
+                    else value
+                )
+            except Exception:
+                pass
+    first, plan = None, None
+    errors = []
+    for plan in _PLANS:
+        try:
+            first = _attempt(cls, func, params, hints, plan, ())
+            break
+        except Exception as err:
+            errors.append(f"{type(err).__name__}: {err}")
+    if first is not None:
+        yield "required", first
+    names = [p.name for p in params if p.default is not p.empty]
+    if names:
+        for try_plan in [plan] if first is not None else _PLANS:
+            try:
+                yield "optional", _attempt(cls, func, params, hints, try_plan, names)
+                return
+            except Exception:
+                pass
+        chosen, full = [], None
+        for name in names[:12]:
+            try:
+                full = _attempt(cls, func, params, hints, plan, [*chosen, name])
+                chosen.append(name)
+            except Exception:
+                pass
+        if full is not None:
+            yield "optional", full
+            return
+    if (
+        first is None
+        and params
+        and all(p.kind in (p.VAR_POSITIONAL, p.VAR_KEYWORD) for p in params)
+    ):
+        for args in (
+            ("v", "v", 0),
+            ("v", "v"),
+            ("v", "v", "v"),
+            ("v", 7),
+        ):  # a parent class wants more than one
+            try:
+                first = cls(*args)
+                str(first)
+            except Exception:
+                first = None
+                continue
+            yield "required", first
+            return
+    if first is None:
+        raise Unbuilt(errors[0][:200])

@@ -1,0 +1,2 @@
+class Later(Exception):
+    pass

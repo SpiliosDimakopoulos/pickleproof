@@ -1,0 +1,2 @@
+class Seen(Exception):
+    pass

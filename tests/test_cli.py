@@ -1,0 +1,93 @@
+import json
+
+import pytest
+
+from poolproof import _run
+from poolproof._check import _SETS_TRACEBACK
+from poolproof.cli import main
+
+
+@pytest.fixture(scope="module")
+def rows():
+    result = _run.audit("badpkg")
+    assert result["error"] is None
+    assert list(result["failed_imports"]) == ["badpkg.broken"]
+    return {row["cls"].rpartition(".")[2]: row for row in result["classes"]}
+
+
+def test_every_class_is_accounted_for(rows):
+    assert {name: row["outcome"] for name, row in rows.items()} == {
+        "Base": "ok", "Fine": "ok", "FineWithArgs": "ok", "Deep": "ok",
+        "Crash": "crash", "CrashChild": "crash", "NeedsNode": "ok", "Format": "crash",
+        "FromNew": "ok", "OsCrash": "crash", "HoldsLock": "unsendable",
+        "Prefix": "changed", "LosesOptional": "changed", "Slotted": "changed",
+        "Refuses": "not checked", "Nested": "crash",
+        "Immutable": "crash" if _SETS_TRACEBACK else "ok", "Frozen": "crash" if _SETS_TRACEBACK else "ok",
+        "Shop": "ok", "ShopCrash": "crash", "ShopFine": "ok",
+    }  # fmt: skip
+
+
+def test_fix_is_offered_only_where_it_works(rows):
+    assert rows["CrashChild"]["fix_on"] == "badpkg.Base"
+    assert rows["Prefix"]["fix_on"] == "badpkg.Prefix"
+    assert rows["HoldsLock"]["fix_on"] is None and "lock" in rows["HoldsLock"]["why"]
+    assert rows["Slotted"]["fix_on"] is None
+    if _SETS_TRACEBACK:
+        assert (rows["Immutable"]["fix_on"], rows["Immutable"]["fix_kind"]) == (
+            "badpkg.Refusing",
+            "setattr",
+        )
+        assert "frozen=True" in rows["Frozen"]["why"]
+    assert rows["ShopCrash"]["fix_on"] == "badpkg.ShopCrash"  # on Shop it would harm ShopFine
+
+
+def test_real_pool_agrees(rows):
+    chosen = [
+        rows[n] for n in ("Fine", "Nested", "Frozen", "Crash", "HoldsLock", "OsCrash", "Prefix")
+    ]
+    proofs = {
+        k.rpartition(".")[2]: v["proof"]
+        for k, v in _run.prove([{**r, "how": "required"} for r in chosen]).items()
+    }
+    assert proofs == {
+        "Nested": "breaks the pool", "Frozen": "breaks the pool" if _SETS_TRACEBACK else "arrives",
+        "Fine": "arrives", "Prefix": "arrives", "Crash": "breaks the pool", "OsCrash": "breaks the pool",
+        "HoldsLock": "arrives as TypeError",
+    }  # fmt: skip
+
+
+def test_mp_pool_hangs():
+    row = {"cls": "badpkg.Crash", "how": "required"}
+    assert "hangs" in _run.prove([row], mp_pool=True)["badpkg.Crash"]["mp_pool"]
+
+
+def test_a_hanging_and_a_dying_module_do_not_stop_the_audit():
+    result = _run.audit("hangpkg", silence=6)
+    assert result["error"] is None
+    assert set(result["failed_imports"]) == {"hangpkg.a_sleeps", "hangpkg.b_dies"}
+    assert {row["cls"] for row in result["classes"]} == {"hangpkg.Seen", "hangpkg.c_later.Later"}
+
+
+def test_command_and_baseline(tmp_path, capsys):
+    baseline, data = tmp_path / "known.txt", tmp_path / "out.json"
+    assert main(["badpkg", "--no-proof", "--json", str(data)]) == 1
+    out = capsys.readouterr().out
+    assert (
+        "badpkg.Crash" in out
+        and "1 not checked" in out
+        and "badpkg.broken" in out
+        and "def __reduce__" in out
+    )
+    assert len(json.loads(data.read_text())["classes"]) == 21
+    assert main(["badpkg", "--no-proof", "--write-baseline", str(baseline)]) == 0
+    assert main(["badpkg", "--no-proof", "--baseline", str(baseline)]) == 0
+    kept = [line for line in baseline.read_text().splitlines() if "OsCrash" not in line]
+    baseline.write_text("\n".join(kept))
+    capsys.readouterr()
+    assert main(["badpkg", "--no-proof", "--baseline", str(baseline)]) == 1
+    assert "badpkg.OsCrash" in capsys.readouterr().out
+
+
+def test_unknown_package(capsys):
+    assert main(["no_such_package_here", "--no-proof"]) == 2
+    assert "ModuleNotFoundError" in capsys.readouterr().out

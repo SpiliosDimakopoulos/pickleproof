@@ -1,0 +1,183 @@
+"""Find the exceptions of a package that break a process pool."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import textwrap
+from collections import Counter, defaultdict
+from pathlib import Path
+
+from . import _run
+from ._fix import IMMUTABLE_SNIPPET, SNIPPET
+
+FAULTS = ("crash", "unsendable")
+TITLES = {
+    "crash": "Crash: ProcessPoolExecutor breaks and multiprocessing.Pool may hang",
+    "unsendable": "Cannot be sent: a pickling error arrives instead",
+    "changed": "Changed (warning): the message or some data is lost or different",
+}
+
+
+def read_baseline(path) -> set:
+    if not path or not Path(path).exists():
+        return set()
+    lines = Path(path).read_text(encoding="utf-8").splitlines()
+    return {line.strip() for line in lines if line.strip() and not line.startswith("#")}
+
+
+def write_baseline(path, keys) -> None:
+    text = "# Known failures of poolproof. Delete a line once its class is fixed.\n"
+    Path(path).write_text(text + "".join(f"{key}\n" for key in sorted(keys)), encoding="utf-8")
+
+
+def _representatives(rows: list) -> list:
+    """One class for each error and class to fix."""
+    seen = {}
+    for row in rows:
+        seen.setdefault((row.get("fix_on"), row["outcome"], row["error"]), row)
+    return list(seen.values())
+
+
+def _what(row: dict) -> str:
+    if row["outcome"] == "changed":
+        text = "differs: " + ", ".join(row["changes"][:6])
+    else:
+        text = f"{row['error_type']}: {row['error']}"
+    return text + (" (seen with the optional arguments filled)" if row["how"] == "optional" else "")
+
+
+def _print_list(title: str, lines: list, limit: int | None) -> None:
+    if not lines:
+        return
+    print(f"\n{title}")
+    for line in lines[:limit]:
+        print(f"  {line}")
+    if limit and len(lines) > limit:
+        print(f"  ... and {len(lines) - limit} more (--all)")
+
+
+def _print_findings(outcome: str, rows: list, limit: int | None) -> None:
+    if not rows:
+        return
+    print(f"\n{TITLES[outcome]}")
+    groups = defaultdict(list)
+    for row in rows[:limit]:
+        groups[_what(row)].append(row)
+    for what, same in groups.items():
+        for row in same:
+            print(f"  {row['cls']}")
+        print(f"      {what}")
+        for row in same:
+            if not row.get("proof"):
+                continue
+            which = "" if len(same) == 1 else f", {row['cls'].rpartition('.')[2]}"
+            print(f"      in a real pool{which}: {row['proof']}")
+            if row.get("mp_pool"):
+                print(f"      in multiprocessing.Pool{which}: {row['mp_pool']}")
+    if limit and len(rows) > limit:
+        print(f"  ... and {len(rows) - limit} more (--all)")
+
+
+def _print_fixes(rows: list) -> None:
+    fixable = [row for row in rows if row.get("fix_on")]
+    if fixable:
+        print("\nSuggested fix, tried on each class counted here:")
+        for target, number in sorted(Counter(row["fix_on"] for row in fixable).items()):
+            print(f"  on {target}: fixes {number} class{'es' if number > 1 else ''}")
+    for kind, snippet in ((None, SNIPPET), ("setattr", IMMUTABLE_SNIPPET)):
+        targets = sorted(row["fix_on"] for row in fixable if row.get("fix_kind") == kind)
+        if targets:
+            code = snippet.format(name=targets[0].rpartition(".")[2])
+            print("\n" + textwrap.indent(code, "    "))
+    unfixed = [
+        f"{row['cls']}: {row.get('why', 'not tried')}" for row in rows if not row.get("fix_on")
+    ]
+    _print_list("No fix found:", unfixed, None)
+
+
+def report(result: dict, known: set, show_all: bool) -> list:
+    """Print the findings and return the new faults."""
+    rows = defaultdict(list)
+    for row in result["classes"]:
+        rows[row["outcome"]].append(row)
+    failed = [f"{module}: {why}" for module, why in result["failed_imports"].items()]
+    print(
+        f"{result['package']}: {len(result['classes'])} exception classes. "
+        f"{len(rows['ok'])} fine, {len(rows['crash'])} crash, "
+        f"{len(rows['unsendable'])} cannot be sent, {len(rows['changed'])} changed, "
+        f"{len(rows['not checked'])} not checked."
+    )
+    print(f"{result['modules']} modules imported, {len(failed)} failed. {result['seconds']} s.")
+    if result["error"]:
+        print(f"Incomplete: {result['error']}")
+    if result["import_cut_at"]:
+        print(f"Incomplete: out of time for imports at {result['import_cut_at']}; raise --timeout")
+    faults = [row for outcome in FAULTS for row in rows[outcome]]
+    new = [row for row in faults if row["key"] not in known]
+    if len(new) < len(faults):
+        print(f"{len(faults) - len(new)} known from the baseline, not shown.")
+
+    for outcome in FAULTS:
+        _print_findings(outcome, [row for row in new if row["outcome"] == outcome], None)
+    _print_findings("changed", rows["changed"], None if show_all else 10)
+    _print_fixes(new)
+    _print_list(
+        "Not confirmed, a real pool delivered these:",
+        [row["cls"] for row in rows["not confirmed"]],
+        None,
+    )
+    _print_list(
+        "Not checked, no instance could be built:",
+        [f"{row['cls']}: {row['error']}" for row in rows["not checked"]],
+        None if show_all else 10,
+    )
+    _print_list("Not imported:", failed, None if show_all else 5)
+    return new
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog="poolproof", description=__doc__)
+    parser.add_argument("package", help="import name, for example groq or google.api_core")
+    parser.add_argument("--baseline", metavar="FILE", help="known failures; only new ones count")
+    parser.add_argument("--write-baseline", metavar="FILE", help="save today's failures and exit 0")
+    parser.add_argument("--json", metavar="FILE", help="write everything found to FILE")
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=240,
+        help="seconds for the import and the checks (default 240)",
+    )
+    parser.add_argument(
+        "--no-proof", action="store_true", help="do not raise the exceptions in a real pool"
+    )
+    parser.add_argument(
+        "--mp-pool", action="store_true", help="try multiprocessing.Pool as well (12 s each)"
+    )
+    parser.add_argument("--all", action="store_true", help="do not shorten long lists")
+    options = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+
+    result = _run.audit(options.package, options.timeout)
+    known = read_baseline(options.baseline)
+    if not options.no_proof:
+        faults = [r for r in result["classes"] if r["outcome"] in FAULTS and r["key"] not in known]
+        chosen = _representatives(faults)
+        proofs = _run.prove(chosen, mp_pool=options.mp_pool)
+        for row in chosen:
+            row.update(proofs.get(row["cls"], {"proof": "not proven: out of time"}))
+            if row["proof"] == "arrives":
+                row["outcome"] = "not confirmed"
+    if options.json:
+        Path(options.json).write_text(json.dumps(result, indent=1), encoding="utf-8")
+    new = report(result, known, options.all)
+    if options.write_baseline and result["classes"]:
+        write_baseline(
+            options.write_baseline, {r["key"] for r in result["classes"] if r["outcome"] in FAULTS}
+        )
+        return 0
+    if new:
+        return 1
+    return 2 if result["error"] or result["import_cut_at"] else 0

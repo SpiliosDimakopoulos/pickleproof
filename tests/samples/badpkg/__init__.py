@@ -1,0 +1,126 @@
+"""One class per case. Nothing here imports poolproof."""
+
+import dataclasses
+import threading
+
+
+class Fine(Exception):
+    pass
+
+
+class FineWithArgs(Exception):
+    def __init__(self, message, code):
+        super().__init__(message, code)
+        self.code = code
+
+
+class Base(Exception):
+    pass
+
+
+class Crash(Base):
+    def __init__(self, message, *, response):
+        super().__init__(message)
+        self.response = response
+
+
+class Refusing:
+    def __setattr__(self, name, value):
+        raise TypeError("immutable")
+
+
+class Immutable(Refusing, Exception):
+    pass
+
+
+class Holder:
+    class Nested(Exception):
+        def __init__(self, a, b):
+            super().__init__(a)
+
+
+class Shop(Exception):
+    pass
+
+
+class ShopCrash(Shop):
+    def __init__(self, message, *, code):
+        super().__init__(message)
+
+
+class ShopFine(Shop):
+    """Survives through its __init__, which the usual fix does not call."""
+
+    __slots__ = ("delay",)
+
+    def __init__(self, delay):
+        super().__init__(delay)
+        self.delay = delay
+
+
+class CrashChild(Crash):
+    pass
+
+
+class Prefix(Exception):
+    def __init__(self, name):
+        super().__init__(f"no such thing: {name}")
+
+
+class LosesOptional(Exception):
+    def __init__(self, message, hint=None):
+        super().__init__(message)
+        self.hint = hint
+
+    def __reduce__(self):
+        return type(self), self.args
+
+
+class HoldsLock(Exception):
+    def __init__(self, message):
+        super().__init__(message)
+        self.lock = threading.Lock()
+
+
+class Slotted(Exception):
+    __slots__ = ("code",)
+
+    def __init__(self, message, code=0):
+        super().__init__(message)
+        self.code = code
+
+
+class Format(Exception):
+    fmt = "{name} has no {thing}"
+
+    def __init__(self, **kwargs):
+        super().__init__(self.fmt.format(**kwargs))
+        self.kwargs = kwargs
+
+
+class NeedsNode(Exception):
+    def __init__(self, node):
+        super().__init__(node)
+        self.status = node.status.upper
+
+
+class FromNew(Exception):
+    def __new__(cls, message, code):
+        self = super().__new__(cls, message)
+        self.code = code
+        return self
+
+
+class OsCrash(OSError):
+    def __init__(self, path, *, reason):
+        super().__init__(2, reason, path)
+
+
+class Refuses(Exception):
+    def __init__(self):
+        raise RuntimeError("never made")
+
+
+@dataclasses.dataclass(frozen=True)
+class Frozen(Exception):
+    code: int
