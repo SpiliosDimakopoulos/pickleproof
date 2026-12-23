@@ -111,14 +111,14 @@ def _same(a, b, depth: int = 0) -> bool:
     return True
 
 
-def compare(sent: BaseException, got: object) -> list:
+def compare(cls: type, text: str, before: dict, got: object) -> list:
     """Names of what differs. Values are left out because they may be secrets."""
-    if type(sent) is not type(got):
+    if type(got) is not cls:
         return ["type"]
     changes = []
-    if _text(sent) != _text(got):
+    if text != _text(got):
         changes.append("message")
-    before, after = state(sent), state(got)
+    after = state(got)
     for name in sorted(set(before) | set(after), key=str):
         if not _same(before.get(name, _MISSING), after.get(name, _MISSING)):
             changes.append(f"attribute {name}")
@@ -140,6 +140,8 @@ def check(exc: BaseException) -> Result:
                     type(err).__name__,
                     f"the worker cannot set __traceback__: {_text(err)}",
                 )
+        # Taken now because a __reduce__ may edit the exception's own __dict__.
+        text, before = _text(exc), state(exc)
         try:
             data = bytes(ForkingPickler.dumps(exc))
         except KeyboardInterrupt:
@@ -154,5 +156,5 @@ def check(exc: BaseException) -> Result:
             raise
         except BaseException as err:
             return Result(name, CRASH, type(err).__name__, _text(err))
-        changes = compare(exc, got)
+        changes = compare(type(exc), text, before, got)
     return Result(name, CHANGED if changes else OK, changes=changes)

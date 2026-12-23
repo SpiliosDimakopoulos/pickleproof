@@ -33,6 +33,10 @@ def test_changes_name_the_attribute_but_not_its_value():
     assert SECRET not in str(result.changes) + result.key
 
 
+def test_reduce_that_edits_the_exception():
+    assert check(badpkg.DropsConnection("v", object())).changes == ["attribute connection"]
+
+
 def test_cause_and_traceback_are_not_data():
     try:
         try:

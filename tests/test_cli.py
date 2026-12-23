@@ -21,6 +21,7 @@ def test_every_class_is_accounted_for(rows):
         "Crash": "crash", "CrashChild": "crash", "NeedsNode": "ok", "Format": "crash",
         "FromNew": "ok", "OsCrash": "crash", "HoldsLock": "unsendable",
         "Prefix": "changed", "LosesOptional": "changed", "Slotted": "changed",
+        "DropsConnection": "changed",
         "Refuses": "not checked", "Nested": "crash",
         "Immutable": "crash" if _SETS_TRACEBACK else "ok", "Frozen": "crash" if _SETS_TRACEBACK else "ok",
         "Shop": "ok", "ShopCrash": "crash", "ShopFine": "ok",
@@ -78,7 +79,7 @@ def test_command_and_baseline(tmp_path, capsys):
         and "badpkg.broken" in out
         and "def __reduce__" in out
     )
-    assert len(json.loads(data.read_text())["classes"]) == 21
+    assert len(json.loads(data.read_text())["classes"]) == 22
     assert main(["badpkg", "--no-proof", "--write-baseline", str(baseline)]) == 0
     assert main(["badpkg", "--no-proof", "--baseline", str(baseline)]) == 0
     kept = [line for line in baseline.read_text().splitlines() if "OsCrash" not in line]

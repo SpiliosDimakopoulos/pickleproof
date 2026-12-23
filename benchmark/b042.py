@@ -45,9 +45,11 @@ def has_exception(path):
 
 def flagged(package):
     """Yield (module, class) for every class with a B042 warning."""
-    origin = Path(importlib.util.find_spec(package).origin)
-    top = origin.parents[package.count(".") + (origin.name == "__init__.py")]
-    files = sorted(origin.parent.rglob("*.py")) if origin.name == "__init__.py" else [origin]
+    spec = importlib.util.find_spec(package)
+    folders = spec.submodule_search_locations  # a namespace package has no origin
+    path = Path(folders[0] if folders else spec.origin)
+    top = path.parents[package.count(".")]
+    files = sorted(path.rglob("*.py")) if folders else [path]
     files = [str(path) for path in files if has_exception(path)]
     if not files:
         return

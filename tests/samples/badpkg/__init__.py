@@ -124,3 +124,16 @@ class Refuses(Exception):
 @dataclasses.dataclass(frozen=True)
 class Frozen(Exception):
     code: int
+
+
+class DropsConnection(Exception):
+    """Like psycopg.Error, whose __reduce__ changes the __dict__ of the original."""
+
+    def __init__(self, message, connection=None):
+        super().__init__(message)
+        self.connection = connection
+
+    def __reduce__(self):
+        cls, args, state = super().__reduce__()
+        state["connection"] = None
+        return cls, args, state
