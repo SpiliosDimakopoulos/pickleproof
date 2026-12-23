@@ -29,6 +29,7 @@ def read_baseline(path) -> set:
 
 def write_baseline(path, keys) -> None:
     text = "# Known failures of poolproof. Delete a line once its class is fixed.\n"
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text(text + "".join(f"{key}\n" for key in sorted(keys)), encoding="utf-8")
 
 
@@ -38,6 +39,10 @@ def _representatives(rows: list) -> list:
     for row in rows:
         seen.setdefault((row.get("fix_on"), row["outcome"], row["error"]), row)
     return list(seen.values())
+
+
+def _count(number: int, noun: str, ending: str = "s") -> str:
+    return f"{number} {noun}{'' if number == 1 else ending}"
 
 
 def _what(row: dict) -> str:
@@ -85,7 +90,7 @@ def _print_fixes(rows: list) -> None:
     if fixable:
         print("\nSuggested fix, tried on each class counted here:")
         for target, number in sorted(Counter(row["fix_on"] for row in fixable).items()):
-            print(f"  on {target}: fixes {number} class{'es' if number > 1 else ''}")
+            print(f"  on {target}: fixes {_count(number, 'class', 'es')}")
     for kind, snippet in ((None, SNIPPET), ("setattr", IMMUTABLE_SNIPPET)):
         targets = sorted(row["fix_on"] for row in fixable if row.get("fix_kind") == kind)
         if targets:
@@ -99,17 +104,22 @@ def _print_fixes(rows: list) -> None:
 
 def report(result: dict, known: set, show_all: bool) -> list:
     """Print the findings and return the new faults."""
+    if result["error"] and not result["classes"]:
+        print(f"{result['package']}: {result['error']}")
+        return []
     rows = defaultdict(list)
     for row in result["classes"]:
         rows[row["outcome"]].append(row)
     failed = [f"{module}: {why}" for module, why in result["failed_imports"].items()]
     print(
-        f"{result['package']}: {len(result['classes'])} exception classes. "
+        f"{result['package']}: {_count(len(result['classes']), 'exception class', 'es')}. "
         f"{len(rows['ok'])} fine, {len(rows['crash'])} crash, "
         f"{len(rows['unsendable'])} cannot be sent, {len(rows['changed'])} changed, "
         f"{len(rows['not checked'])} not checked."
     )
-    print(f"{result['modules']} modules imported, {len(failed)} failed. {result['seconds']} s.")
+    print(
+        f"{_count(result['modules'], 'module')} imported, {len(failed)} failed. {result['seconds']} s."
+    )
     if result["error"]:
         print(f"Incomplete: {result['error']}")
     if result["import_cut_at"]:
@@ -173,11 +183,15 @@ def main(argv=None) -> int:
     if options.json:
         Path(options.json).write_text(json.dumps(result, indent=1), encoding="utf-8")
     new = report(result, known, options.all)
-    if options.write_baseline and result["classes"]:
+    incomplete = result["error"] or result["import_cut_at"]
+    if options.write_baseline and incomplete:
+        print("The baseline was not written because the check is incomplete.")
+        return 2
+    if options.write_baseline:
         write_baseline(
             options.write_baseline, {r["key"] for r in result["classes"] if r["outcome"] in FAULTS}
         )
         return 0
     if new:
         return 1
-    return 2 if result["error"] or result["import_cut_at"] else 0
+    return 2 if incomplete else 0

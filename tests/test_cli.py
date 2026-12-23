@@ -91,4 +91,11 @@ def test_command_and_baseline(tmp_path, capsys):
 
 def test_unknown_package(capsys):
     assert main(["no_such_package_here", "--no-proof"]) == 2
-    assert "ModuleNotFoundError" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "ModuleNotFoundError" in out and "0 exception" not in out
+
+
+def test_an_incomplete_check_writes_no_baseline(tmp_path):
+    baseline = tmp_path / "known.txt"
+    assert main(["no_such_package_here", "--write-baseline", str(baseline)]) == 2
+    assert not baseline.exists()

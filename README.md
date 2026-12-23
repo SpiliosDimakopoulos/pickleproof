@@ -14,11 +14,12 @@ class ApiError(Exception):
 ```
 
 The executor then stops working. You get `BrokenProcessPool: A process in the process pool was
-terminated abruptly` for every task still in it, and nothing about the `ApiError`. With
+terminated abruptly` for every task still in it. The message of the `ApiError` is lost, and the only
+trace of it is a `TypeError` about `__init__` further up in the traceback. With
 `multiprocessing.Pool` the call never returns.
 
-poolproof lists such classes in a package, shows that they really break a pool, and suggests a fix
-that it has tried on them.
+poolproof lists such classes in a package, raises one of each kind in a real pool to confirm it, and
+suggests a fix that it has tried on them.
 
 ## Install
 
@@ -54,7 +55,7 @@ Suggested fix, tried on each class counted here:
             return _rebuild, (type(self), self.args, self.__dict__)
 ```
 
-The command imports every module of the package in a child process and creates each exception class
+The command imports the modules of the package in a child process and creates each exception class
 with made-up arguments. "Cannot be sent" means that the worker fails to pickle the exception, so a
 pickling error arrives instead. "Changed" means that it arrives with a different message or without
 some of its data; this is only a warning. Classes it could not create are listed as "not checked".
@@ -68,8 +69,9 @@ already has some, save them first and only new ones will count:
 ## Checking the errors in your tests
 
 poolproof is also a pytest plugin. Once installed, it checks the exceptions your tests catch with
-`pytest.raises` or `assertRaises` and lists the bad ones after the run. By default it only reports.
-To make the run fail:
+`pytest.raises` or `assertRaises` and lists the bad ones after the run. This happens
+after each test and runs the constructor of the exception once more. By default the plugin only
+reports. To make the run fail:
 
 ```ini
 [pytest]
@@ -78,6 +80,7 @@ poolproof_baseline = poolproof.txt
 ```
 
 The baseline is optional and is written by `pytest --poolproof-write-baseline=poolproof.txt`.
+Classes that the run did not see keep their line.
 `pytest --poolproof=off` turns the plugin off.
 
 The plugin sees fewer classes than the command, but with real contents. An exception that keeps an
@@ -88,7 +91,8 @@ A single exception can be checked with `poolproof.check(exc).ok`.
 
 ## Limits
 
-The command imports the package, so do not run it on code you do not trust. It does not see classes
+The command imports the package, so do not run it on code you do not trust. It leaves out tests,
+examples, benchmarks, vendored code and folders without an `__init__.py`, and does not see classes
 created at run time or in modules that fail to import. Since the arguments are made up, a class can
 also fail on real data that poolproof did not think of.
 

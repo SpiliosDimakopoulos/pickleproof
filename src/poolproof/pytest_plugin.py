@@ -6,7 +6,10 @@ an exception of the project that breaks a pool or cannot be sent fails the run.
 
 from __future__ import annotations
 
+import contextlib
 import importlib.metadata
+import io
+import logging
 import os
 import re
 import sys
@@ -58,13 +61,13 @@ def pytest_configure(config):
 class Watcher:
     def __init__(self, config, mode: str):
         self.config, self.mode = config, mode
-        self.root = os.path.realpath(str(config.rootpath))
+        # pytest before 6.1 has no rootpath
+        self.root = os.path.realpath(str(getattr(config, "rootpath", None) or config.rootdir))
         self.names = _own_names(self.root)
         self.seen = Counter()
-        self.pending: list = []  # found in this process, waiting for the next test report
+        self.caught: list = []  # by the running test
         self.found: dict = {}  # on the controller: key -> finding
         self.checked: set = set()
-        self.busy = False
         self.undo: list = []
         self._patch()
 
@@ -87,9 +90,10 @@ class Watcher:
         original = cls.__exit__
 
         def __exit__(context, exc_type, exc, tb):
+            __tracebackhide__ = True
             caught = original(context, exc_type, exc, tb)
             if caught and exc is not None:
-                self.look(exc)
+                self.note(exc)
             return caught
 
         cls.__exit__ = __exit__
@@ -100,9 +104,10 @@ class Watcher:
         original = pytest.raises
 
         def raises(expected_exception, *args, **kwargs):
+            __tracebackhide__ = True
             info = original(expected_exception, *args, **kwargs)
             if args:
-                self.look(info.value)
+                self.note(info.value)
             return info
 
         pytest.raises = raises
@@ -112,38 +117,29 @@ class Watcher:
         while self.undo:
             self.undo.pop()()
 
-    def look(self, exc: BaseException) -> None:
-        """Check one exception. Errors in here must not affect the test."""
-        if self.busy:
-            return
-        self.busy = True
-        try:
-            cls = type(exc)
-            name = class_name(cls)
-            if self.seen[name] >= _PER_CLASS:
-                return
+    def note(self, exc: BaseException) -> None:
+        """Keep an exception for later: a check in the middle of the test could change its result."""
+        name = class_name(type(exc))
+        if self.seen[name] < _PER_CLASS:
             self.seen[name] += 1
-            owner = self._owner(cls)
-            if owner is None:
-                return
-            result = check(exc)
-            if result.outcome == UNSENDABLE and re.search(r"[Mm]ock|test\S*<locals>", result.error):
-                return  # a mock on the exception, not the exception itself
-            self.pending.append(
-                {
-                    "cls": name,
-                    "owner": owner,
-                    "outcome": result.outcome,
-                    "key": result.key,
-                    "error_type": result.error_type,
-                    "changes": [str(c) for c in result.changes],
-                    "error": _safe_text(result),
-                }
-            )
-        except Exception:
-            pass
-        finally:
-            self.busy = False
+            self.caught.append(exc)
+
+    def _finding(self, exc: BaseException):
+        owner = self._owner(type(exc))
+        if owner is None:
+            return None
+        result = check(exc)
+        if result.outcome == UNSENDABLE and re.search(r"[Mm]ock|test\S*<locals>", result.error):
+            return None  # a mock on the exception, not the exception itself
+        return {
+            "cls": result.cls,
+            "owner": owner,
+            "outcome": result.outcome,
+            "key": result.key,
+            "error_type": result.error_type,
+            "changes": [str(c) for c in result.changes],
+            "error": _safe_text(result),
+        }
 
     def _owner(self, cls):
         """Return "project", "dependency", or None for builtins and classes defined in tests."""
@@ -170,9 +166,16 @@ class Watcher:
     @pytest.hookimpl(hookwrapper=True)
     def pytest_runtest_makereport(self):
         outcome = yield
-        if self.pending:
-            outcome.get_result().poolproof = self.pending
-            self.pending = []
+        caught, self.caught = self.caught, []
+        findings = []
+        with _quiet():
+            for exc in caught:
+                try:
+                    findings.append(self._finding(exc))
+                except Exception:  # must not affect the test
+                    pass
+        if any(findings):
+            outcome.get_result().poolproof = [f for f in findings if f]
 
     def pytest_runtest_logreport(self, report):
         for finding in getattr(report, "poolproof", ()):
@@ -195,9 +198,12 @@ class Watcher:
             return
         target = self.config.getoption("--poolproof-write-baseline")
         if target:
+            # Classes that this run did not see, for example because of -k, stay in the file.
+            unseen = {k for k in read_baseline(target) if k.partition(" ")[0] not in self.checked}
             write_baseline(
                 target,
-                {
+                unseen
+                | {
                     f["key"]
                     for f in self.found.values()
                     if f["outcome"] != CHANGED and f["owner"] == "project"
@@ -235,11 +241,23 @@ class Watcher:
         for finding in sorted(changed, key=lambda f: f["key"]):
             write(f"{finding['cls']} arrives changed: {', '.join(finding['changes'][:6])}")
         if others:
-            write(f"From your dependencies, also break a pool: {', '.join(others)}")
-        write(f"{len(self.checked)} exception classes seen by your tests were checked.")
+            write(f"Also break a pool, in dependencies: {', '.join(others)}")
+        write(f"Exception classes checked: {len(self.checked)}.")
         packages = sorted({f["cls"].partition(".")[0] for f in faults})
         if packages:
             write(f"For a proof and a fix: poolproof {packages[0]}")
+
+
+@contextlib.contextmanager
+def _quiet():
+    """Unpickling runs the constructor again: do not show what it logs or prints."""
+    before = logging.root.manager.disable
+    logging.disable(logging.CRITICAL)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            yield
+    finally:
+        logging.disable(before)
 
 
 def _safe_text(result) -> str:

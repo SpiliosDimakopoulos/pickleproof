@@ -58,4 +58,13 @@ def test_builds_an_instance(name):
 def test_optional_arguments_are_filled_second():
     built = dict(build(badpkg.LosesOptional))
     assert built["required"].hint is None
-    assert built["optional"].hint == "v"
+    assert built["optional"].hint == "value"
+
+
+class Joined(Exception):
+    def __init__(self, fields):
+        super().__init__(", ".join(fields))
+
+
+def test_a_joined_list_is_seen():
+    assert check(dict(build(Joined))["required"]).changes == ["message"]

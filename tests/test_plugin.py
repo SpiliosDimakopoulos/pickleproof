@@ -1,6 +1,8 @@
 import pytest
 
 LIB = """
+import logging
+
 class Broken(Exception):
     def __init__(self, message, *, token):
         super().__init__(message)
@@ -15,6 +17,17 @@ class Quoting(Exception):
         if token != "sk-secret" or getattr(Quoting, "made", False):
             raise ValueError("bad token " + token)
         Quoting.made = True
+
+class Noisy(Exception):
+    def __init__(self, message, connection=None):
+        super().__init__(message)
+        self.connection = connection
+        logging.getLogger("lib").error("made")
+        print("made")
+
+    def __reduce__(self):
+        del self.connection
+        return super().__reduce__()
 """
 SUITE = """
 import unittest
@@ -89,6 +102,27 @@ def test_fail_mode_and_baseline(run, pytester):
     result.stdout.no_fnmatch_line("*breaks a process pool*")
 
 
+def test_baseline_keeps_classes_that_the_run_did_not_see(run, pytester):
+    known = pytester.path / "new" / "known.txt"
+    option = f"--poolproof-write-baseline={known}"
+    run(FORMS["with"], option)
+    before = known.read_text()
+    assert "lib.Broken crash" in before
+    run(FORMS["with"], option, "-k", "nothing")
+    assert known.read_text() == before
+
+
+def test_a_check_does_not_change_the_test(run):
+    result = run(
+        "def test_a(caplog, capsys):\n"
+        "    with raises(lib.Noisy) as caught: raise lib.Noisy('m', 'c')\n"
+        "    assert caught.value.connection\n"
+        "    assert len(caplog.records) == 1 and capsys.readouterr().out == 'made\\n'"
+    )
+    result.assert_outcomes(passed=1)
+    result.stdout.fnmatch_lines(["lib.Noisy arrives changed: attribute connection"])
+
+
 def test_xdist(run):
     pytest.importorskip("xdist")
     result = run(
@@ -98,7 +132,7 @@ def test_xdist(run):
         "--poolproof=fail",
     )
     result.assert_outcomes(passed=2)
-    result.stdout.fnmatch_lines(["lib.Broken breaks*", "2 exception classes*"])
+    result.stdout.fnmatch_lines(["lib.Broken breaks*", "Exception classes checked: 2."])
     assert result.ret == 1
 
 
@@ -146,3 +180,5 @@ def test_failing_raises_still_fails(run):
         "def test_a():\n    with raises(KeyError): boom()\n\ndef test_b():\n    with raises(KeyError): pass"
     )
     result.assert_outcomes(failed=2)
+    result.stdout.fnmatch_lines(["test_suite.py:*: Failed"])
+    assert "pytest_plugin.py" not in result.stdout.str()

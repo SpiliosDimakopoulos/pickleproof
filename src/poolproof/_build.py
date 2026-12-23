@@ -84,7 +84,7 @@ class StandIn:
 
 
 _SIMPLE = {
-    str: "v", int: 7, float: 7.5, bool: True, bytes: b"v", complex: 7j, object: "v",
+    str: "value", int: 7, float: 7.5, bool: True, bytes: b"v", complex: 7j, object: "value",
     pathlib.Path: pathlib.PurePosixPath("v"), pathlib.PurePath: pathlib.PurePosixPath("v"),
     datetime.datetime: datetime.datetime(2020, 1, 1), datetime.date: datetime.date(2020, 1, 1),
     datetime.timedelta: datetime.timedelta(7), uuid.UUID: uuid.UUID(int=7),
@@ -178,9 +178,9 @@ def _from_type(tp, name: str, keys):
     ):
         args = typing.get_args(tp)
         inner = _from_type(args[0], name, keys) if args else None
-        return ["v" if inner is None else inner]
+        return ["value" if inner is None else inner] * 2
     if issubclass(base, tuple):
-        return ("v",)
+        return ("value", "value")
     if issubclass(base, (set, frozenset, abc.Set)):
         return base(["v"]) if base in (set, frozenset) else {"v"}
     return StandIn(name)
@@ -202,7 +202,7 @@ def _guess(param: inspect.Parameter, hints: dict, plan: str, keys):
     if plan == "stand-ins":
         return StandIn(name)
     if plan == "lists":
-        return ["v"]
+        return ["value", "value"]
     if plan == "ints":
         return 7
     if plan == "dicts":
@@ -218,7 +218,7 @@ def _guess(param: inspect.Parameter, hints: dict, plan: str, keys):
         if type(default) in _SIMPLE:
             return _SIMPLE[type(default)]
         if isinstance(default, (list, tuple)):
-            return type(default)(["v"]) if type(default) in (list, tuple) else default
+            return type(default)(["value", "value"]) if type(default) in (list, tuple) else default
         if isinstance(default, enum.Enum):
             return default
     low = text.lower()
@@ -230,10 +230,10 @@ def _guess(param: inspect.Parameter, hints: dict, plan: str, keys):
         "errors",
         "exceptions",
     ):
-        return ["v"]
+        return ["value", "value"]
     if "exception" in low or name in _EXC_NAMES:
         return ValueError("v")
-    return "v"
+    return "value"
 
 
 _PLANS = ("plain", "stand-ins", "dicts", "lists", "ints", "errors", "types")
@@ -273,7 +273,7 @@ def _builtin_args(cls: type):
     group = getattr(sys.modules["builtins"], "BaseExceptionGroup", None)
     if group is not None and issubclass(cls, group):
         return ("v", [ValueError("v")])
-    return ("v",)
+    return ("value",)
 
 
 def _pickles(value) -> bool:
