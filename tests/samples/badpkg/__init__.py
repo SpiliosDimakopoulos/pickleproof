@@ -1,4 +1,4 @@
-"""One class per case. Nothing here imports poolproof."""
+"""One class per case. Nothing here imports pickleproof."""
 
 import dataclasses
 import threading

@@ -92,7 +92,7 @@ def audit(name: str, timeout: float = 240, silence: float = 60) -> dict:
         options = {"name": name, "skip": skip, "skip_fix": skip_fix}
         options["import_budget"] = left * 0.6
         folder = tempfile.mkdtemp()
-        child = _spawn("poolproof._audit", json.dumps(options), cwd=folder)
+        child = _spawn("pickleproof._audit", json.dumps(options), cwd=folder)
         for event in _lines(child, silence, deadline):
             kind = event.pop("event")
             if kind == "import":
@@ -153,7 +153,7 @@ def prove(classes: list, jobs: int = 3, mp_pool: bool = False, timeout: float = 
         {"cls": c["cls"], "module": c.get("module") or c["cls"].rpartition(".")[0], "how": c["how"]}
         for c in classes
     ]
-    child = _spawn("poolproof._prove", stdin=subprocess.PIPE)
+    child = _spawn("pickleproof._prove", stdin=subprocess.PIPE)
     child.stdin.write(json.dumps({"classes": todo, "jobs": jobs, "mp_pool": mp_pool}))
     child.stdin.close()
     deadline = time.monotonic() + timeout

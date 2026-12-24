@@ -28,7 +28,7 @@ def read_baseline(path) -> set:
 
 
 def write_baseline(path, keys) -> None:
-    text = "# Known failures of poolproof. Delete a line once its class is fixed.\n"
+    text = "# Known failures of pickleproof. Delete a line once its class is fixed.\n"
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text(text + "".join(f"{key}\n" for key in sorted(keys)), encoding="utf-8")
 
@@ -149,7 +149,7 @@ def report(result: dict, known: set, show_all: bool) -> list:
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(prog="poolproof", description=__doc__)
+    parser = argparse.ArgumentParser(prog="pickleproof", description=__doc__)
     parser.add_argument("package", help="import name, for example groq or google.api_core")
     parser.add_argument("--baseline", metavar="FILE", help="known failures; only new ones count")
     parser.add_argument("--write-baseline", metavar="FILE", help="save today's failures and exit 0")

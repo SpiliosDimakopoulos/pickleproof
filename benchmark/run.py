@@ -1,10 +1,10 @@
-"""Compare poolproof with real process pools.
+"""Compare pickleproof with real process pools.
 
     python benchmark/run.py results.tsv PACKAGE...
 
-Run it in an environment that has poolproof and the packages. Every exception class that poolproof
+Run it in an environment that has pickleproof and the packages. Every exception class that pickleproof
 finds is raised in a ProcessPoolExecutor worker, and what arrives is compared with what was sent,
-without using poolproof's own comparison. Classes with a suggested fix are then raised again with
+without using pickleproof's own comparison. Classes with a suggested fix are then raised again with
 the fix applied. Only the code that makes up the constructor arguments is shared.
 """
 
@@ -22,8 +22,8 @@ import threading
 from collections import Counter
 from pathlib import Path
 
-from poolproof._build import build
-from poolproof._fix import apply
+from pickleproof._build import build
+from pickleproof._fix import apply
 
 OUTCOMES = ["equal", "changed", "replaced", "breaks", "hangs"]
 TIMEOUT = 60
@@ -35,7 +35,7 @@ patched = set()
 def scan(package):
     with tempfile.TemporaryDirectory() as folder:
         out = Path(folder, "out.json")
-        command = [sys.executable, "-m", "poolproof", package, "--no-proof", "--json", str(out)]
+        command = [sys.executable, "-m", "pickleproof", package, "--no-proof", "--json", str(out)]
         subprocess.run(command, stdout=subprocess.DEVNULL, check=False)
         result = json.loads(out.read_text("utf-8"))
     count = Counter(row["outcome"] for row in result["classes"])

@@ -2,9 +2,9 @@ import json
 
 import pytest
 
-from poolproof import _run
-from poolproof._check import _SETS_TRACEBACK
-from poolproof.cli import main
+from pickleproof import _run
+from pickleproof._check import _SETS_TRACEBACK
+from pickleproof.cli import main
 
 
 @pytest.fixture(scope="module")

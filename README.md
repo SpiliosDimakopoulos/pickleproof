@@ -1,4 +1,4 @@
-# poolproof
+# pickleproof
 
 Finds exceptions that cannot get back from a worker process.
 
@@ -18,12 +18,12 @@ terminated abruptly` for every task still in it. The message of the `ApiError` i
 trace of it is a `TypeError` about `__init__` further up in the traceback. With
 `multiprocessing.Pool` the call never returns.
 
-poolproof lists such classes in a package, raises one of each kind in a real pool to confirm it, and
-suggests a fix that it has tried on them.
+pickleproof lists such classes in a package, raises one of each kind in a real pool to confirm it,
+and suggests a fix that it has tried on them.
 
 ## Install
 
-    pip install git+https://github.com/SpiliosDimakopoulos/poolproof
+    pip install git+https://github.com/SpiliosDimakopoulos/pickleproof
 
 It needs Python 3.9 or later and has no dependencies.
 
@@ -32,7 +32,7 @@ It needs Python 3.9 or later and has no dependencies.
 This is groq 1.7.0, shortened:
 
 ```
-$ poolproof groq
+$ pickleproof groq
 groq: 16 exception classes. 2 fine, 14 crash, 0 cannot be sent, 0 changed, 0 not checked.
 94 modules imported from .venv/lib/python3.12/site-packages/groq, 0 failed. 11.2 s.
 
@@ -63,14 +63,14 @@ some of its data; this is only a warning. Classes it could not create are listed
 The exit code is 1 if a class crashes or cannot be sent. To start using it in CI on a package that
 already has some, save them first and only new ones will count:
 
-    poolproof mypackage --write-baseline poolproof.txt
-    poolproof mypackage --baseline poolproof.txt
+    pickleproof mypackage --write-baseline pickleproof.txt
+    pickleproof mypackage --baseline pickleproof.txt
 
 ## Checking the errors in your tests
 
-poolproof is also a pytest plugin. It is off until you ask for it:
+pickleproof is also a pytest plugin. It is off until you ask for it:
 
-    pytest --poolproof=report
+    pytest --pickleproof=report
 
 It then checks the exceptions your tests catch with `pytest.raises` or `assertRaises` and lists the
 bad ones after the run. The check comes after each test and runs the constructor of the exception
@@ -78,31 +78,31 @@ once more, which a fixture that counts such calls would notice. To make the run 
 
 ```ini
 [pytest]
-poolproof = fail
-poolproof_baseline = poolproof.txt
+pickleproof = fail
+pickleproof_baseline = pickleproof.txt
 ```
 
-The baseline is optional and is written by `pytest --poolproof-write-baseline=poolproof.txt`.
+The baseline is optional and is written by `pytest --pickleproof-write-baseline=pickleproof.txt`.
 Classes that the run did not see keep their line.
 
 The plugin sees fewer classes than the command, but with real contents. An exception that keeps an
 open connection or a lock is only found this way. Its report names the attributes that changed but
 leaves out their values.
 
-A single exception can be checked with `poolproof.check(exc).ok`.
+A single exception can be checked with `pickleproof.check(exc).ok`.
 
 ## Limits
 
 The command imports the package, so do not run it on code you do not trust. It leaves out tests,
 examples, benchmarks, vendored code and folders without an `__init__.py`, and does not see classes
 created at run time or in modules that fail to import. Those modules are listed but do not change
-the exit code. Since the arguments are made up, a class can also fail on real data that poolproof
+the exit code. Since the arguments are made up, a class can also fail on real data that pickleproof
 did not think of.
 
 The suggested fix was tried on the listed classes, not on subclasses defined elsewhere. Read it
 before using it.
 
-[benchmark](https://github.com/SpiliosDimakopoulos/poolproof/tree/main/benchmark) has the results
+[benchmark](https://github.com/SpiliosDimakopoulos/pickleproof/tree/main/benchmark) has the results
 for 51 packages, checked against real process pools, and a comparison with flake8-bugbear's B042.
 
 ## License

@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "poolproof"
+name = "pickleproof"
 version = "0.1.0"
 description = "Find exceptions that break a process pool when a worker raises them"
 readme = "README.md"
@@ -21,18 +21,18 @@ classifiers = [
 ]
 
 [project.urls]
-Source = "https://github.com/SpiliosDimakopoulos/poolproof"
-Issues = "https://github.com/SpiliosDimakopoulos/poolproof/issues"
-Changelog = "https://github.com/SpiliosDimakopoulos/poolproof/blob/main/CHANGELOG.md"
+Source = "https://github.com/SpiliosDimakopoulos/pickleproof"
+Issues = "https://github.com/SpiliosDimakopoulos/pickleproof/issues"
+Changelog = "https://github.com/SpiliosDimakopoulos/pickleproof/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 test = ["pytest>=7", "pytest-xdist"]
 
 [project.scripts]
-poolproof = "poolproof.cli:main"
+pickleproof = "pickleproof.cli:main"
 
 [project.entry-points.pytest11]
-poolproof = "poolproof.pytest_plugin"
+pickleproof = "pickleproof.pytest_plugin"
 
 [tool.hatch.build.targets.sdist]
 include = ["src", "tests", "CHANGELOG.md"]

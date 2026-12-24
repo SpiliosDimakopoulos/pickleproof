@@ -2,4 +2,4 @@
 
 ## 0.1.0
 
-First release: the `poolproof` command, the pytest plugin and `poolproof.check`.
+First release: the `pickleproof` command, the pytest plugin and `pickleproof.check`.

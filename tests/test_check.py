@@ -1,9 +1,9 @@
 import badpkg
 import pytest
 
-from poolproof import check
-from poolproof._build import build
-from poolproof._check import _SETS_TRACEBACK, CHANGED, CRASH, OK, UNSENDABLE
+from pickleproof import check
+from pickleproof._build import build
+from pickleproof._check import _SETS_TRACEBACK, CHANGED, CRASH, OK, UNSENDABLE
 
 SECRET = "sk-very-secret"
 

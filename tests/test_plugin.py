@@ -77,8 +77,8 @@ def test_a(f): pass
 @pytest.fixture
 def run(pytester):
     def run(body, *args, runner="runpytest_subprocess"):
-        if not any(arg.startswith("--poolproof") for arg in args):
-            args = ("--poolproof=report", *args)
+        if not any(arg.startswith("--pickleproof") for arg in args):
+            args = ("--pickleproof=report", *args)
         pytester.makepyfile(lib=LIB, test_suite=SUITE + "\n" + body)
         return getattr(pytester, runner)(*args)
 
@@ -96,9 +96,9 @@ def test_sees_every_way_to_catch(run, form):
 
 
 def test_fail_mode_and_baseline(run, pytester):
-    assert run(FORMS["with"], "--poolproof=fail").ret == 1
-    assert run(FORMS["with"], "--poolproof-write-baseline=known.txt").ret == 0
-    pytester.makeini("[pytest]\npoolproof = fail\npoolproof_baseline = known.txt")
+    assert run(FORMS["with"], "--pickleproof=fail").ret == 1
+    assert run(FORMS["with"], "--pickleproof-write-baseline=known.txt").ret == 0
+    pytester.makeini("[pytest]\npickleproof = fail\npickleproof_baseline = known.txt")
     result = pytester.runpytest_subprocess()
     assert result.ret == 0
     result.stdout.no_fnmatch_line("*breaks a process pool*")
@@ -106,7 +106,7 @@ def test_fail_mode_and_baseline(run, pytester):
 
 def test_baseline_keeps_classes_that_the_run_did_not_see(run, pytester):
     known = pytester.path / "new" / "known.txt"
-    option = f"--poolproof-write-baseline={known}"
+    option = f"--pickleproof-write-baseline={known}"
     run(FORMS["with"], option)
     before = known.read_text()
     assert "lib.Broken crash" in before
@@ -131,7 +131,7 @@ def test_xdist(run):
         FORMS["with"]
         + "\n\ndef test_b():\n    raises(lib.Good, lambda: (_ for _ in ()).throw(lib.Good()))",
         "-n2",
-        "--poolproof=fail",
+        "--pickleproof=fail",
     )
     result.assert_outcomes(passed=2)
     result.stdout.fnmatch_lines(["lib.Broken breaks*", "Exception classes checked: 2."])
@@ -145,8 +145,8 @@ def test_values_are_never_printed(run):
 
 
 def test_type_errors_are_quoted_only_when_python_wrote_them():
-    from poolproof._check import Result
-    from poolproof.pytest_plugin import _safe_text
+    from pickleproof._check import Result
+    from pickleproof.pytest_plugin import _safe_text
 
     shown = "A.__init__() missing 2 required keyword-only arguments: 'response' and 'body'"
     assert shown in _safe_text(Result("a", "crash", "TypeError", shown))
@@ -165,7 +165,7 @@ def test_an_exception_that_exits_does_not_stop_the_run(run):
 
 
 def test_only_real_mocks_are_ignored():
-    from poolproof.pytest_plugin import _MOCK
+    from pickleproof.pytest_plugin import _MOCK
 
     assert _MOCK.search("Can't pickle <class 'unittest.mock.MagicMock'>: it's not the same object")
     assert not _MOCK.search("cannot pickle 'MockTransport' object")
@@ -176,9 +176,10 @@ def test_silent_when_clean_or_off(run, pytester):
         "def test_a():\n    with raises(lib.Good): raise lib.Good('x')\n\ndef test_b():\n    with raises(ValueError): int('x')"
     )
     assert (
-        "poolproof" not in clean.stdout.str().split("test session starts")[1].split("collected")[1]
+        "pickleproof"
+        not in clean.stdout.str().split("test session starts")[1].split("collected")[1]
     )
-    assert "lib.Broken" not in run(FORMS["with"], "--poolproof=off").stdout.str()
+    assert "lib.Broken" not in run(FORMS["with"], "--pickleproof=off").stdout.str()
     assert "lib.Broken" not in pytester.runpytest_subprocess().stdout.str()
 
 

@@ -1,6 +1,6 @@
 """Checks the exceptions that a test suite catches with `pytest.raises` or `assertRaises`.
 
-Off by default. `--poolproof=report`, or `poolproof = report` in the ini file, lists the findings
+Off by default. `--pickleproof=report`, or `pickleproof = report` in the ini file, lists the findings
 after the run; with `fail` an exception of the project that breaks a pool or cannot be sent also
 fails it.
 """
@@ -37,29 +37,29 @@ _TEST_FILE = re.compile(
 
 def pytest_addoption(parser):
     help_text = "check that caught exceptions survive a process pool: off (default), report or fail"
-    parser.getgroup("poolproof").addoption(
-        "--poolproof", choices=("report", "fail", "off"), default=None, help=help_text
+    parser.getgroup("pickleproof").addoption(
+        "--pickleproof", choices=("report", "fail", "off"), default=None, help=help_text
     )
-    parser.getgroup("poolproof").addoption(
-        "--poolproof-write-baseline",
+    parser.getgroup("pickleproof").addoption(
+        "--pickleproof-write-baseline",
         metavar="FILE",
         default=None,
         help="save today's findings as known",
     )
-    parser.addini("poolproof", help_text, default="off")
+    parser.addini("pickleproof", help_text, default="off")
     parser.addini(
-        "poolproof_baseline", "file with known findings, relative to the root folder", default=""
+        "pickleproof_baseline", "file with known findings, relative to the root folder", default=""
     )
 
 
 def pytest_configure(config):
-    mode = config.getoption("--poolproof") or config.getini("poolproof")
+    mode = config.getoption("--pickleproof") or config.getini("pickleproof")
     if mode not in ("report", "fail", "off"):
-        raise pytest.UsageError(f"poolproof must be report, fail or off, not {mode!r}")
-    if mode == "off" and config.getoption("--poolproof-write-baseline"):
+        raise pytest.UsageError(f"pickleproof must be report, fail or off, not {mode!r}")
+    if mode == "off" and config.getoption("--pickleproof-write-baseline"):
         mode = "report"
     if mode != "off":
-        config.pluginmanager.register(Watcher(config, mode), "poolproof-watcher")
+        config.pluginmanager.register(Watcher(config, mode), "pickleproof-watcher")
 
 
 class Watcher:
@@ -179,16 +179,16 @@ class Watcher:
                 except (Exception, SystemExit):  # must not affect the test
                     pass
         if any(findings):
-            outcome.get_result().poolproof = [f for f in findings if f]
+            outcome.get_result().pickleproof = [f for f in findings if f]
 
     def pytest_runtest_logreport(self, report):
-        for finding in getattr(report, "poolproof", ()):
+        for finding in getattr(report, "pickleproof", ()):
             self.checked.add(finding["cls"])
             if finding["outcome"] != OK:
                 self.found.setdefault(finding["key"], {**finding, "test": report.nodeid})
 
     def _faults(self):
-        path = self.config.getini("poolproof_baseline")
+        path = self.config.getini("pickleproof_baseline")
         known = read_baseline(os.path.join(self.root, path)) if path else set()
         return [
             f
@@ -200,7 +200,7 @@ class Watcher:
     def pytest_sessionfinish(self, session):
         if hasattr(self.config, "workerinput"):
             return
-        target = self.config.getoption("--poolproof-write-baseline")
+        target = self.config.getoption("--pickleproof-write-baseline")
         if target:
             # Classes that this run did not see, for example because of -k, stay in the file.
             unseen = {k for k in read_baseline(target) if k.partition(" ")[0] not in self.checked}
@@ -233,7 +233,7 @@ class Watcher:
         if not (faults or changed or others):
             return
         write = terminalreporter.write_line
-        terminalreporter.section("poolproof")
+        terminalreporter.section("pickleproof")
         for finding in sorted(faults, key=lambda f: f["key"]):
             what = (
                 "breaks a process pool"
@@ -249,7 +249,7 @@ class Watcher:
         write(f"Exception classes checked: {len(self.checked)}.")
         packages = sorted({f["cls"].partition(".")[0] for f in faults})
         if packages:
-            write(f"For a proof and a fix: poolproof {packages[0]}")
+            write(f"For a proof and a fix: pickleproof {packages[0]}")
 
 
 @contextlib.contextmanager
