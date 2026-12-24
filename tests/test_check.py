@@ -70,6 +70,18 @@ def test_a_key_that_compares_by_identity_is_no_change():
     assert check(badpkg.Fine({Key(): ["a"], "b": 1})).ok
 
 
+def made_by_a_function():
+    class Lazy:
+        def __reduce__(self):
+            return made_by_a_function, ()
+
+    return Lazy()
+
+
+def test_a_class_that_a_function_makes_again_is_no_change():
+    assert check(badpkg.Fine(made_by_a_function())).ok  # like a lazy text of Django
+
+
 def test_cause_and_traceback_are_not_data():
     try:
         try:

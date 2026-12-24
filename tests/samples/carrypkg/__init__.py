@@ -6,6 +6,7 @@ import dataclasses
 import typing
 
 if typing.TYPE_CHECKING:
+    import elsewhere
     from somewhere import Request
 
 
@@ -116,6 +117,65 @@ class Loose(Exception):  # kept from **kwargs under another name than the parame
         self.op = kwargs.pop("op", None)
         kwargs.pop("gone", None)
         super().__init__(*args, **kwargs)
+
+
+class Cancelled(Exception):  # a call passes an exception that keeps a node itself
+    pass
+
+
+class Caught(Exception):  # the same, by the `except` clause around the call
+    def __init__(self, message, inner=None):
+        super().__init__(message)
+        self.inner = inner
+
+
+class Twice(Exception):  # holds one that holds one
+    def __init__(self, inner: Cancelled):
+        super().__init__("x")
+        self.inner = inner
+
+
+class NodeError(Exception):
+    def __init__(self, node: Node):
+        super().__init__(node)
+
+
+class ByName(Exception):  # an annotation that cannot be evaluated, but the name is known
+    def __init__(self, inner: elsewhere.NodeError):
+        super().__init__("x")
+        self.inner = inner
+
+
+class SetInHandler(Exception):
+    pass
+
+
+class HoldsFine(Exception):  # an exception that travels
+    def __init__(self, inner: Plain):
+        super().__init__("x")
+        self.inner = inner
+
+
+class SaysText(Exception):  # the annotation is wrong: a call passes an exception
+    def __init__(self, message: str):
+        super().__init__(message)
+
+
+def recover(error: Annotated):
+    if error.args:
+        raise SaysText(error)
+    raise Cancelled(error)
+
+
+def handle(command):
+    try:
+        command()
+    except ValueError as err:
+        raise HoldsFine(err)
+    except (KeyError, Annotated) as err:
+        new = SetInHandler("x")
+        new.first = err
+        raise Caught("x", err) from new
 
 
 def leave_out(options):

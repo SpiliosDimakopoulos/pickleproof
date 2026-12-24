@@ -1,13 +1,14 @@
 # Changelog
 
-## 0.1.1
+## 0.2.0
 
 - The command also creates an exception the way the package's own code calls it. Before, it missed
   classes that only break when their arguments are passed as keywords, such as `fastapi.HTTPException`.
   Only calls whose class is certain count. Other classes that break this way are listed as a warning.
 - A class left over from a module that failed to import is "not checked" and no longer a failure.
 - A class that attrs or `dataclass(slots=True)` replaced with a copy is no longer mistaken for the copy.
-- Folders without an `__init__.py` are checked if the package imports something from them.
+- Folders without an `__init__.py` are checked too, also those that the package loads only when it needs
+  them. The report says which tests, examples and vendored copies were left out.
 - Up to Python 3.12 an exception whose `bool()` is false is reported as changed, because
   `Future.result()` returns None for it, and one whose `bool()` fails as a crash.
 - Arguments annotated as `OSError` get one, and those annotated as a subclass mostly do too.
@@ -23,6 +24,11 @@
 - `--strict` also gives exit code 2 for classes that could not be checked, unless the baseline has them.
 - "Depends on what it carries" leaves out an optional argument that the package's own calls never pass,
   and names the attribute, not the parameter, of what arrives in `**kwargs`.
+- "Depends on what it carries" also names an exception of the package that is kept in another one, if it
+  fails or keeps an object itself, also when the constructor says `msg: str` and the package passes an
+  exception anyway. The report counts the classes where the source does not show what they keep.
+- A value whose class is made anew by a function, such as a lazy text of Django, is no longer a change.
+- `--write-baseline` writes the same bytes on Windows.
 - Dict keys that compare by identity are no longer reported as a change.
 - More classes can be created: those that want bytes, a list of exceptions, or a number before `*args`.
 - The plugin prints one line when it found nothing, and says so when it saw no exception at all.

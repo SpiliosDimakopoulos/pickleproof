@@ -56,9 +56,26 @@ _PLAIN_WORDS = set(
 )
 
 
+class AnException(str):
+    """The reason "an exception", with the classes it may be: the class, or its name if unresolved."""
+
+    classes: tuple = ()
+    where: str = ""
+
+    def __new__(cls, classes=(), text="an exception"):
+        self = super().__new__(cls, text)
+        self.classes = tuple(classes)
+        self.where = text[len("an exception") :]
+        return self
+
+
 def worst(verdicts):
-    """object before unknown before plain."""
+    """object before unknown before plain. Of the unknown ones an exception comes first."""
     seen = [v for v in verdicts if v]
+    if all(verdict[0] != OBJECT for verdict in seen):
+        held = [v[1] for v in seen if v[0] == UNKNOWN and isinstance(v[1], AnException)]
+        if held:
+            return UNKNOWN, AnException(dict.fromkeys(c for h in held for c in h.classes), held[0])
     for wanted in (OBJECT, UNKNOWN):
         for verdict in seen:
             if verdict[0] == wanted:
@@ -93,7 +110,7 @@ def by_type(tp, depth: int = 0) -> tuple:
     if issubclass(base, _BY_VALUE):
         return PLAIN, ""
     if issubclass(base, BaseException):
-        return UNKNOWN, "an exception"
+        return UNKNOWN, AnException([base])
     name = f"of type {base.__qualname__}"
     fields = _fields(base)
     if fields is not None:
@@ -147,7 +164,7 @@ def by_text(text: str, module=None) -> tuple:
         return UNKNOWN, ""
     named = sorted(words - _PLAIN_WORDS)
     if all(w.endswith(("Error", "Exception", "Warning")) for w in named):
-        return UNKNOWN, "an exception"
+        return UNKNOWN, AnException(named)
     if all(len(w) < 3 or w.isupper() for w in named):
         return UNKNOWN, ""
     return OBJECT, f"of type {named[0]}"
@@ -268,7 +285,7 @@ class Reader:
                 ):
                     found.append((None, None, None))
             elif isinstance(node, ast.ExceptHandler) and node.name == name:
-                found.append(("exception", None, None))
+                found.append(("exception", node, None))
             elif (
                 isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
                 and node is not self.function
@@ -288,7 +305,11 @@ class Reader:
             elif kind == "value" and node not in ast.walk(value):
                 verdicts.append(self.judge(value, depth + 1))
             elif kind == "exception":
-                verdicts.append((UNKNOWN, "an exception"))
+                caught = ()
+                if any(inner is node for inner in ast.walk(value)):
+                    caught = [self.resolve(n) for n in names_of(value.type)]
+                    caught = [c for c in caught if isinstance(c, type)]
+                verdicts.append((UNKNOWN, AnException(caught)))
             elif kind == "function":
                 verdicts.append((OBJECT, "a local function"))
             else:
@@ -399,7 +420,9 @@ def _argument(param, hints, func, passed, read) -> tuple:
     elif isinstance(written, str):
         verdict = by_text(written, sys.modules.get(func.__module__))
     if verdict[0] == PLAIN:
-        return verdict
+        # `msg: str`, but the package raises it with another exception: the call is what happens.
+        given = [v for v in passed or () if isinstance(v[1], AnException)]
+        return worst(given) if given else verdict
     try:
         made = _guess(param, hints, "plain", ())
     except Exception:
@@ -417,7 +440,7 @@ def _argument(param, hints, func, passed, read) -> tuple:
         return calls
     if param.default is not param.empty and param.default is not None:
         return by_value(param.default)
-    return calls if calls[1] else verdict
+    return worst([calls, verdict]) if calls[1] else verdict
 
 
 def carried(cls: type) -> dict:
@@ -440,7 +463,7 @@ def carried(cls: type) -> dict:
     if func is None:  # everything it is called with stays in args
         for args, kwargs in ARGS.get(id(cls), ()):
             for verdict in args:
-                if verdict[0] == OBJECT:
+                if verdict[0] == OBJECT or isinstance(verdict[1], AnException):
                     add("args", verdict)
     hints = _hints(func) if func is not None else {}
     passed, loose = _passed(cls, params) if func is not None else ({}, {})
@@ -448,14 +471,14 @@ def carried(cls: type) -> dict:
     for param in params:
         if param.kind is param.VAR_KEYWORD:
             for name, verdicts in loose.items():
-                if worst(verdicts)[0] == OBJECT:
+                if worst(verdicts)[0] == OBJECT or isinstance(worst(verdicts)[1], AnException):
                     given = inspect.Parameter(name, param.KEYWORD_ONLY)
                     traced = _trace(cls, func, params, hints, given)
                     keep(name, traced[0] if traced else (), worst(verdicts))
             continue
         if param.kind is param.VAR_POSITIONAL:
             verdict = worst(passed.get(param.name, ()))
-            if verdict[0] == OBJECT:
+            if verdict[0] == OBJECT or isinstance(verdict[1], AnException):
                 add("args", verdict)
             continue
         traced = _trace(cls, func, params, hints, param)

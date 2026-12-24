@@ -67,7 +67,8 @@ create are listed as "not checked".
 "Depends on what it carries" is a warning too. The class is fine with made-up arguments, but it keeps
 an object that may not pickle, such as a request, a connection or a callback. The line names the
 attribute and what shows it: an annotation, how the class uses the argument, or what the package's
-own code passes to it or sets on it. A test that raises the exception for real gives the answer, with
+own code passes to it or sets on it. An exception of the package that fails or keeps an object itself
+counts as such an object. A test that raises the exception for real gives the answer, with
 the pytest plugin below.
 
 The exit code is 1 if a class crashes, cannot be sent or arrives as another class, and 2 if the check
@@ -78,15 +79,17 @@ a package that already has some, save them first and only new ones will count:
     pickleproof mypackage --write-baseline pickleproof.txt
     pickleproof mypackage --baseline pickleproof.txt
 
-With `--strict` as well, the classes that are "not checked" today are saved too. A new version of
-pickleproof may find more than the one before, so pin it in CI, for example `pickleproof==0.1.1`, and
+To use `--strict`, put it on both commands: then the classes that are "not checked" today are saved too,
+and without it on the first one they fail the second. A new version of
+pickleproof may find more than the one before, so pin it in CI, for example `pickleproof==0.2.0`, and
 write the file again when you update it.
 
 `--json FILE` writes everything it found. `classes` has one entry per class, with `cls`, `outcome`
 (`ok`, `depends`, `crash`, `unsendable`, `replaced`, `changed`, `not checked` or `not confirmed`), `error` and,
 if it could be created, `how`. A class that fails also has `fix_on`. `carries` names what the class
-keeps, and `unsure` the attributes for which nothing in the source shows the type; those are not in
-the printed list. `failed_imports` has the modules that did not import, with the reason.
+keeps, and `unsure` the attributes for which nothing in the source shows the type; the printed
+report only counts them, and `--all` lists them. `failed_imports` has the modules that did not import and
+`left_out` those that were not tried, each with the reason.
 
 ## Checking the errors in your tests
 
@@ -125,13 +128,15 @@ A single exception can be checked with `pickleproof.check(exc).ok`.
 ## Limits
 
 The command imports the package, so do not run it on code you do not trust. It leaves out tests,
-examples, benchmarks and vendored code, and folders without an `__init__.py` that the package does not
-import. It does not see classes created at run time or in modules that fail to import. Those modules
+examples, benchmarks and vendored code, and says which. It does import folders without an `__init__.py`,
+even those that the package never uses, so a script or a template in one of them runs or is listed as not
+imported. It does not see classes created at run time or in modules that fail to import. Those modules
 are listed but do not change the exit code.
 
 "Fine" from the command means fine in the ways it tried, with made-up arguments, and that nothing in
 the source shows an object that may not pickle. It can still miss one, for example if the argument has
-no annotation and the call passes a variable. The pytest plugin looks at real exceptions.
+no annotation and the call passes a variable, or if your own code passes a lock to it. The report counts
+the classes where that is open. The pytest plugin looks at real exceptions.
 
 It reads calls such as `ApiError(message, response=r)` from the package's code, but only where the
 class is certain. It does not follow variables, `cls(...)` or `**options`, and it skips files over 2

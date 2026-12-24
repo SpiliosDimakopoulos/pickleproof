@@ -29,7 +29,10 @@ def read_baseline(path) -> set:
 def write_baseline(path, keys) -> None:
     text = "# Known failures of pickleproof. Delete a line once its class is fixed.\n"
     Path(path).parent.mkdir(parents=True, exist_ok=True)
-    Path(path).write_text(text + "".join(f"{key}\n" for key in sorted(keys)), encoding="utf-8")
+    text += "".join(f"{key}\n" for key in sorted(keys))
+    # The same bytes on Windows; write_text has `newline` only from Python 3.10 on.
+    with open(path, "w", encoding="utf-8", newline="\n") as file:
+        file.write(text)
 
 
 def _representatives(rows: list) -> list:
@@ -150,6 +153,18 @@ def report(result: dict, known: set, show_all: bool) -> list:
         ],
         None if show_all else 10,
     )
+    unsure = [row for row in result["classes"] if row["outcome"] == "ok" and row.get("unsure")]
+    if unsure and show_all:
+        _print_list(
+            "Fine with made-up arguments, but nothing in the source shows what these keep:",
+            [f"{row['cls']}: {', '.join(row['unsure'])}" for row in unsure],
+            None,
+        )
+    elif unsure:
+        print(
+            f"\nOf the fine ones, {len(unsure)} keep something and nothing in the source shows what "
+            "it is (--all lists them)"
+        )
     _print_fixes(new, "new " if len(new) < len(faults) else "")
     _print_list(
         "Not confirmed, a real pool delivered these:",
@@ -167,6 +182,11 @@ def report(result: dict, known: set, show_all: bool) -> list:
         None if show_all else 10,
     )
     _print_list("Not imported:", failed, None if show_all else 5)
+    _print_list(
+        "Left out:",
+        [f"{module}: {why}" for module, why in result["left_out"].items()],
+        None if show_all else 3,
+    )
     return new
 
 
