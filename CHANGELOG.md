@@ -38,6 +38,7 @@
   names these packages, the libraries they miss, and the extra that installs them.
 - The plugin no longer calls functions of `os` while a test runs, and an error in it stays in it. Before, a
   test that patches `os.path.realpath` and catches an exception could run without end and use up all memory.
+  One that patches `logging.disable` no longer ends the run with an internal error.
 
 ## 0.1.0
 

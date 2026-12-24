@@ -40,6 +40,7 @@ _ZERO = (
 )
 # Taken now: this code also runs while a test has patched them.
 _normpath, _StringIO = os.path.normpath, io.StringIO
+_loggers = logging.root.manager
 _WINDOWS = os.name == "nt"
 _MOCK = re.compile(r"unittest\.mock\.|'(NonCallable)?(Magic|Async)?Mock' object|test\S*<locals>")
 _TEST_FILE = re.compile(
@@ -91,6 +92,7 @@ class Watcher:
         self.files: dict = {}  # file name -> whether it belongs to the tests
         self.found: dict = {}  # on the controller: key -> finding
         self.checked: set = set()
+        self.elsewhere: dict = {}  # class -> its file, which may be the project's behind a link
         self.undo: list = []
         self._patch()
 
@@ -224,7 +226,8 @@ class Watcher:
             self.caught.append(_to_keep(exc))
 
     def _finding(self, exc: BaseException):
-        owner = self._owner(type(exc))
+        path = getattr(sys.modules.get(type(exc).__module__), "__file__", None) or ""
+        owner = None if _not_ours(type(exc)) else self._owner(class_name(type(exc)), path)
         if owner is None:
             return None
         result = check(exc)
@@ -233,6 +236,7 @@ class Watcher:
         return {
             "cls": result.cls,
             "owner": owner,
+            "file": path if owner == "dependency" else "",
             "outcome": result.outcome,
             "key": result.key,
             "error_type": result.error_type,
@@ -240,17 +244,28 @@ class Watcher:
             "error": _safe_text(result),
         }
 
-    def _owner(self, cls):
-        """Return "project", "dependency", or None for builtins and classes defined in tests."""
-        if _not_ours(cls):
-            return None
-        top = (cls.__module__ or "").partition(".")[0]
-        path = getattr(sys.modules.get(cls.__module__), "__file__", None) or ""
+    def _owner(self, name: str, path: str):
+        """Return "project", "dependency", or None for classes defined in tests."""
         inside = self._inside(path) if path else None
         outside = inside is None or "site-packages" in inside
         if not outside and _TEST_FILE.search(inside):
             return None
-        return "project" if top in self.names or not outside else "dependency"
+        return "project" if name.partition(".")[0] in self.names or not outside else "dependency"
+
+    def _follow_links(self):
+        """Look again at the classes of dependencies, now that no test has patched `os`."""
+        for name, path in self.elsewhere.items():
+            try:
+                owner = self._owner(name, os.path.realpath(os.path.join(self.cwd, path)))
+            except (OSError, ValueError):
+                continue
+            if owner is None:
+                self.checked.discard(name)
+            for key in [k for k, f in self.found.items() if f["cls"] == name]:
+                if owner is None:
+                    del self.found[key]
+                else:
+                    self.found[key]["owner"] = owner
 
     # Findings go out on the test report, which xdist passes on to the controller.
 
@@ -258,6 +273,8 @@ class Watcher:
     def pytest_runtest_makereport(self):
         outcome = yield
         caught, self.caught, self.last = self.caught, [], []
+        if not caught:
+            return
         findings = []
         with _quiet():
             for exc in caught:
@@ -271,6 +288,8 @@ class Watcher:
     def pytest_runtest_logreport(self, report):
         for finding in getattr(report, "pickleproof", ()):
             self.checked.add(finding["cls"])
+            if finding["file"]:
+                self.elsewhere[finding["cls"]] = finding["file"]
             if finding["outcome"] != OK:
                 self.found.setdefault(finding["key"], {**finding, "test": report.nodeid})
 
@@ -288,6 +307,7 @@ class Watcher:
     def pytest_sessionfinish(self, session):
         if hasattr(self.config, "workerinput"):
             return
+        self._follow_links()
         target = self.config.getoption("--pickleproof-write-baseline")
         if target:
             # Classes that this run did not see, for example because of -k, stay in the file.
@@ -361,13 +381,19 @@ def _not_ours(cls) -> bool:
 @contextlib.contextmanager
 def _quiet():
     """Unpickling runs the constructor again: do not show what it logs or prints."""
-    before = logging.root.manager.disable
-    logging.disable(logging.CRITICAL)
+    before = _loggers.disable
+    _disable(logging.CRITICAL)
     try:
         with contextlib.redirect_stdout(_StringIO()), contextlib.redirect_stderr(_StringIO()):
             yield
     finally:
-        logging.disable(before)
+        _disable(before)
+
+
+def _disable(level):
+    """What `logging.disable` does, which a test may have patched."""
+    _loggers.disable = level
+    _loggers._clear_cache()
 
 
 def _safe_text(result) -> str:

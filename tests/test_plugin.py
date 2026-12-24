@@ -1,3 +1,4 @@
+import os
 import sys
 
 import pytest
@@ -264,21 +265,71 @@ def test_a(monkeypatch):
         assert result.ret == pytest.ExitCode.INTERRUPTED
 
 
+def _link(link, real):
+    if sys.platform == "win32":
+        import _winapi
+
+        _winapi.CreateJunction(str(real), str(link))  # a link would need a right
+    else:
+        link.symlink_to(real, target_is_directory=True)
+    return link
+
+
 def test_a_root_behind_a_link(pytester, monkeypatch):
     real = pytester.mkdir("real")
     (real / "lib.py").write_text(LIB)
     (real / "test_suite.py").write_text(SUITE + FORMS["with"] + HANDLERS["suppress"])
-    link = pytester.path / "link"
-    try:
-        link.symlink_to(real, target_is_directory=True)
-    except OSError:
-        pytest.skip("links are not allowed here")
+    link = _link(pytester.path / "link", real)
     for folder in (link, real):
         monkeypatch.chdir(folder)
         for where in (link, real):
             result = pytester.runpytest_subprocess("--pickleproof=fail", str(where))
             result.stdout.fnmatch_lines(["lib.Broken breaks a process pool: TypeError: *token*"])
             assert result.ret == 1
+
+
+@pytest.mark.parametrize("args", [(), ("-n1",)])
+def test_a_module_behind_a_link(pytester, monkeypatch, args):
+    """Its path does not start with the root folder, and it is of the project all the same."""
+    if args:
+        pytest.importorskip("xdist")
+    real = pytester.mkdir("real")
+    (real / "src").mkdir()
+    (real / "src" / "lib.py").write_text(LIB)
+    (real / "src" / "test_help.py").write_text("class Mine(Exception):\n    pass\n")
+    (real / "test_suite.py").write_text(
+        SUITE
+        + FORMS["with"]
+        + "\ndef test_b():\n    import test_help\n"
+        + "    with raises(test_help.Mine): raise test_help.Mine()\n"
+    )
+    link = _link(pytester.path / "link", real / "src")
+    monkeypatch.setenv("PYTHONPATH", str(link), prepend=os.pathsep)
+    monkeypatch.chdir(real)
+    result = pytester.runpytest_subprocess(
+        "--pickleproof=fail", f"--rootdir={real}", "test_suite.py", *args
+    )
+    result.assert_outcomes(passed=2)
+    result.stdout.fnmatch_lines(
+        ["lib.Broken breaks a process pool: TypeError: *token*", "Exception classes checked: 1."]
+    )
+    assert result.ret == 1
+
+
+@pytest.mark.parametrize("body", ["pass", "\n    with raises(lib.Broken): boom()"])
+def test_a_test_that_patches_logging(run, body):
+    result = run(f"""
+import logging
+from unittest import mock
+
+def test_a(monkeypatch):
+    monkeypatch.setattr(logging, "disable", mock.Mock(side_effect=OSError))
+    {body}
+""")
+    result.assert_outcomes(passed=1)
+    result.stdout.no_fnmatch_line("*INTERNALERROR*")
+    if body != "pass":
+        result.stdout.fnmatch_lines(["lib.Broken breaks a process pool: TypeError: *token*"])
 
 
 def test_says_when_nothing_was_seen(run):
