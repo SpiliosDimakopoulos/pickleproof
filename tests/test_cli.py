@@ -63,11 +63,13 @@ def test_only_calls_that_are_certain_count():
         "WithExtra": "crash", "Latin": "crash", "OfAnother": "ok", "Rebound": "ok",
         "InTests": "ok", "OnlySeven": "ok", "WrongCall": "ok", "SecondOnly": "unsendable",
         "Unhashable": "unsendable", "BoolFails": "crash" if _TESTS_TRUTH else "ok",
-        "WantsFileError": "ok",
+        "WantsFileError": "ok", "ReboundInModule": "ok", "InDefault": "ok", "Walrus": "ok",
+        "ByModuleAlias": "crash", "Order": "ok", "ChangesList": "ok", "Dots": "crash",
     }  # fmt: skip
     assert rows["ModuleAlias"]["how"] == "called (code=...)"
     assert {name for name, row in rows.items() if row.get("by_keyword")} == {
-        "Keyword", "OfAnother", "Rebound", "InTests", "OnlySeven", "WrongCall"
+        "Keyword", "OfAnother", "Rebound", "InTests", "OnlySeven", "WrongCall",
+        "ReboundInModule", "InDefault", "Walrus",
     }  # fmt: skip
     faults = [rows[name] for name in ("SecondOnly", "Unhashable", "BoolFails")]
     proofs = {k.rpartition(".")[2]: v["proof"] for k, v in _run.prove(faults).items()}
@@ -149,4 +151,9 @@ def test_unknown_package(capsys):
 def test_an_incomplete_check_writes_no_baseline(tmp_path):
     baseline = tmp_path / "known.txt"
     assert main(["no_such_package_here", "--write-baseline", str(baseline)]) == 2
+    assert main(["badpkg", "--no-proof", "--strict", "--write-baseline", str(baseline)]) == 2
     assert not baseline.exists()
+    baseline.write_bytes(b"\xff\xfe")
+    with pytest.raises(SystemExit) as stop:
+        main(["badpkg", "--baseline", str(baseline)])
+    assert stop.value.code == 2

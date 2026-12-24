@@ -39,6 +39,43 @@ class InTests(Keyword):
     pass
 
 
+class ReboundInModule(Keyword):
+    pass
+
+
+class InDefault(Keyword):
+    pass
+
+
+class Walrus(Keyword):
+    pass
+
+
+class ByModuleAlias(Keyword):
+    pass
+
+
+Alias = ByModuleAlias
+
+
+class Order(Exception):
+    def __init__(self, message, **extra):
+        self.args = () if list(extra) == ["a", "z"] else (message,)
+
+
+class ChangesList(Exception):
+    def __init__(self, message, *, items=None):
+        self.args = () if items == [1] else (message,)
+        if items == []:
+            items.append(1)
+            raise ValueError("empty")
+
+
+class Dots(Exception):
+    def __init__(self, message, *, marker=None):
+        self.args = () if marker is ... else (message,)
+
+
 class Latin(Keyword):
     pass
 

@@ -120,13 +120,18 @@ _UNKNOWN = object()
 class _Calls(ast.NodeVisitor):
     """Finds the calls with keywords whose class is certain, and says how they pass arguments.
 
-    A name that a function binds itself is unknown, unless it does so with one import.
+    A name that a function binds itself is unknown, unless it does so with one import. So is a name
+    that the module binds more than once.
     """
 
-    def __init__(self, module, deadline: float):
+    def __init__(self, module, tree, deadline: float):
         self.module, self.deadline = module, deadline
         self.scopes: list = []  # (is a class body, name -> object)
         self.found: list = []  # (class, how)
+        self.rebound = {
+            n for node in ast.walk(tree) if isinstance(node, ast.Global) for n in node.names
+        }
+        self._bound(tree, self.rebound)
 
     def _imported(self, node) -> dict:
         found = {}
@@ -144,12 +149,16 @@ class _Calls(ast.NodeVisitor):
                 found[alias.asname or name] = sys.modules.get(name, _UNKNOWN)
         return found
 
-    def _bound(self, scope) -> dict:
+    def _bound(self, scope, twice: set | None = None) -> dict:
         names: dict = {}
         free = set()
 
         def bind(name, value=_UNKNOWN):
-            names[name] = value if name not in names else _UNKNOWN
+            if name in names:
+                value = _UNKNOWN
+                if twice is not None:
+                    twice.add(name)
+            names[name] = value
 
         todo = list(ast.iter_child_nodes(scope))
         while todo:
@@ -171,6 +180,10 @@ class _Calls(ast.NodeVisitor):
                 bind(getattr(node, "name", None) or getattr(node, "rest", None))
             if not isinstance(node, _SCOPES):
                 todo.extend(ast.iter_child_nodes(node))
+            elif not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                for inner in ast.walk(node):  # `:=` in a comprehension binds outside of it
+                    if isinstance(inner, ast.NamedExpr):
+                        bind(inner.target.id)
         # A `global` or `nonlocal` name is rebound somewhere, so it is not certain either.
         return {**names, **dict.fromkeys(free, _UNKNOWN)}
 
@@ -182,6 +195,8 @@ class _Calls(ast.NodeVisitor):
         for depth, (is_class, names) in enumerate(reversed(self.scopes)):
             if node.id in names and not (is_class and depth):  # methods do not see the class body
                 return names[node.id]
+        if node.id in self.rebound:
+            return _UNKNOWN
         return vars(self.module).get(node.id, _UNKNOWN)
 
     def visit(self, node):
@@ -189,9 +204,20 @@ class _Calls(ast.NodeVisitor):
             raise TimeoutError
         if not isinstance(node, _SCOPES):
             return super().visit(node)
+        body = []
+        for name, value in ast.iter_fields(node):
+            if name == "args":  # defaults and annotations belong to the scope outside
+                for default in (*value.defaults, *filter(None, value.kw_defaults)):
+                    self.visit(default)
+            elif name in ("body", "elt", "key", "value", "generators"):
+                body += value if isinstance(value, list) else [value]
+            elif name in ("decorator_list", "bases"):
+                for outer in value:
+                    self.visit(outer)
         self.scopes.append((isinstance(node, ast.ClassDef), self._bound(node)))
         try:
-            return self.generic_visit(node)
+            for inner in body:
+                self.visit(inner)
         finally:
             self.scopes.pop()
 
@@ -202,7 +228,7 @@ class _Calls(ast.NodeVisitor):
             and not any(isinstance(a, ast.Starred) for a in node.args)
         ):
             args = [_literal(a) for a in node.args]
-            args += sorted(f"{k.arg}={_literal(k.value)}" for k in node.keywords)
+            args += [f"{k.arg}={_literal(k.value)}" for k in node.keywords]
             self.found.append((self._resolve(node.func), f"called ({', '.join(args)})"))
         self.generic_visit(node)
 
@@ -219,7 +245,10 @@ def _member(owner, name: str):
 def _literal(node) -> str:
     """The value as source, or `...` if only running the package would tell."""
     try:
-        text = repr(ast.literal_eval(node))
+        value = ast.literal_eval(node)
+        text = repr(value)
+        if value is ...:
+            return text  # "Ellipsis", as `...` stands for what is not known
         ast.literal_eval(text)
     except Exception:
         return "..."
@@ -228,7 +257,7 @@ def _literal(node) -> str:
 
 def _shape(how: str) -> tuple:
     call = ast.parse("f" + how[len("called ") :], mode="eval").body
-    return len(call.args), tuple(k.arg for k in call.keywords)
+    return len(call.args), tuple(sorted(k.arg for k in call.keywords))
 
 
 def find_calls(name: str, classes: list, failed: set, limit: float = 20, most: int = 8) -> tuple:
@@ -242,34 +271,38 @@ def find_calls(name: str, classes: list, failed: set, limit: float = 20, most: i
     cut_at = ""
     if not ours:
         return found, cut_at
+    modules = [
+        (module, loaded)
+        for module, loaded in sorted(sys.modules.items(), key=lambda item: item[0])
+        if isinstance(loaded, types.ModuleType) and (module + ".").startswith(name + ".")
+    ]
     names = {cls.__name__ for _, cls in classes}
+    names.update(k for _, m in modules for k, v in list(vars(m).items()) if id(v) in ours)
     mention = re.compile(r"\b(?:" + "|".join(map(re.escape, sorted(names))) + r")\b")
     deadline = time.monotonic() + limit
-    for module, loaded in sorted(sys.modules.items(), key=lambda item: item[0]):
-        if not isinstance(loaded, types.ModuleType) or not (module + ".").startswith(name + "."):
-            continue
+    for module, loaded in modules:
         path = vars(loaded).get("__file__")
         if module in failed or _SKIP.search(module[len(name) :]) or not str(path).endswith(".py"):
             continue
-        aliased = any(id(v) in ours and k not in names for k, v in list(vars(loaded).items()))
         try:
             if time.monotonic() > deadline or os.path.getsize(path) > 2_000_000:
                 cut_at = cut_at or module
                 continue
             with tokenize.open(path) as file:
                 source = file.read()
-            if not aliased and not mention.search(source):
+            if not mention.search(source):
                 continue
-            calls = _Calls(loaded, deadline)
+            tree = ast.parse(source)
+            calls = _Calls(loaded, tree, deadline)
             try:
-                calls.visit(ast.parse(source))
+                calls.visit(tree)
             except TimeoutError:
                 cut_at = cut_at or module
         except (OSError, ValueError, SyntaxError, RecursionError, MemoryError):
             continue
         for cls, how in calls.found:
-            if id(cls) in ours and how not in found.setdefault(id(cls), []):
-                found[id(cls)].append(how)
+            if id(cls) in ours and len(found.setdefault(id(cls), {})) < 200:
+                found[id(cls)][how] = None
     for key, ways in found.items():
         first: dict = {}
         for how in ways:

@@ -19,3 +19,30 @@ def not_certain(api, Rebound=Rebound):
     api.OfAnother(code=404)
     Rebound(code=404)
     WrongCall(1, x=2, y=3)
+
+
+Twice = callpkg.Keyword
+if False:
+    Twice(code=1)
+Twice = callpkg.ReboundInModule
+
+
+def outside(value=lambda: 0, other=[str(object=1)]):
+    from callpkg import InDefault as str
+
+    return str
+
+
+def walrus(Walrus=None):
+    [(Error := int) for _ in "a"]
+    return Error(code=1)
+
+
+def as_written():
+    callpkg.Alias(code=1)
+    callpkg.Order("x", z=1, a=2)
+    callpkg.ChangesList("x", items=[])
+    callpkg.Dots("x", marker=...)
+
+
+from callpkg import Walrus as Error  # noqa: E402

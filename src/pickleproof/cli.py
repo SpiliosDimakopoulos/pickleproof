@@ -185,7 +185,10 @@ def main(argv=None) -> int:
 
     if options.baseline and not Path(options.baseline).is_file():
         parser.error(f"no baseline at {options.baseline}; --write-baseline makes one")
-    known = read_baseline(options.baseline) if options.baseline else set()
+    try:
+        known = read_baseline(options.baseline) if options.baseline else set()
+    except (OSError, ValueError) as err:
+        parser.error(f"cannot read {options.baseline}: {err}")
     result = _run.audit(options.package, options.timeout)
     if not options.no_proof:
         faults = [r for r in result["classes"] if r["outcome"] in FAULTS and r["key"] not in known]
@@ -199,6 +202,8 @@ def main(argv=None) -> int:
         Path(options.json).write_text(json.dumps(result, indent=1), encoding="utf-8")
     new = report(result, known, options.all)
     incomplete = result["error"] or result["import_cut_at"]
+    if options.strict and result["failed_imports"]:
+        incomplete = "not every module was imported"
     if options.write_baseline and incomplete:
         print("The baseline was not written because the check is incomplete.")
         return 2
@@ -209,6 +214,4 @@ def main(argv=None) -> int:
         return 0
     if new:
         return 1
-    if options.strict and result["failed_imports"]:
-        return 2
     return 2 if incomplete else 0

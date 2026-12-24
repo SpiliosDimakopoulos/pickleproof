@@ -371,8 +371,7 @@ def called(cls: type, how: str):
         kwargs = {p.name: ... for p in needed if p.kind is not p.POSITIONAL_ONLY}
     else:
         call = ast.parse("f" + how[len("called ") :], mode="eval").body
-        args = [ast.literal_eval(a) for a in call.args]
-        kwargs = {k.arg: ast.literal_eval(k.value) for k in call.keywords}
+        args, kwargs = call.args, {k.arg: k.value for k in call.keywords}
     try:
         inspect.Signature(params).bind(*args, **kwargs)
     except (TypeError, ValueError):
@@ -386,7 +385,12 @@ def called(cls: type, how: str):
         while len(keys) < 20:
 
             def fill(value, param, plan=plan, keys=keys):
-                return _value(param, hints, plan, keys) if value is ... else value
+                if value is ... or isinstance(value, ast.Constant) and value.value is ...:
+                    return _value(param, hints, plan, keys)
+                if isinstance(value, ast.Name):
+                    return ...  # written as Ellipsis
+                # Read again for each try, because the class may change a list.
+                return ast.literal_eval(value) if isinstance(value, ast.AST) else value
 
             try:
                 exc = cls(
