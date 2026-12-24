@@ -193,6 +193,94 @@ def test_sees_what_the_tests_catch_themselves(run, form):
     result.stdout.fnmatch_lines(["lib.Broken breaks a process pool: TypeError: *token*"])
 
 
+PATCHED = """
+import faulthandler, os, pickle
+from unittest import mock
+
+@pytest.fixture(autouse=True)
+def limit():
+    faulthandler.dump_traceback_later(20, exit=True)  # the fault ate all memory of the machine
+    yield
+    faulthandler.cancel_dump_traceback_later()
+
+@pytest.fixture
+def ask(monkeypatch):
+    ask = mock.Mock(side_effect=["a", "b"])
+    monkeypatch.setattr(os.path, "realpath", ask)
+    monkeypatch.setattr(pickle, "loads", ask)
+    return ask
+
+def test_a(ask):
+"""
+
+
+@pytest.mark.parametrize(
+    "catch",
+    [
+        "with raises(lib.Broken): boom()",
+        pytest.param(
+            "try: boom()\n        except lib.Broken: pass",
+            marks=pytest.mark.skipif(not hasattr(sys, "monitoring"), reason="needs Python 3.12"),
+        ),
+    ],
+)
+def test_a_test_that_patches_os_keeps_its_answers(run, catch):
+    result = run(
+        f"""{PATCHED}
+    with mock.patch.multiple(os, getcwd=ask, lstat=ask, stat=ask):
+        {catch}
+    assert [os.path.realpath('x'), os.path.realpath('y')] == ['a', 'b']
+"""
+    )
+    result.assert_outcomes(passed=1)
+    result.stdout.fnmatch_lines(["lib.Broken breaks a process pool: TypeError: *token*"])
+
+
+@pytest.mark.skipif(not hasattr(sys, "monitoring"), reason="needs Python 3.12")
+@pytest.mark.parametrize("error, outcome", [("StopIteration", "passed"), ("KeyboardInterrupt", "")])
+def test_an_error_of_our_own_does_not_come_back_without_end(run, error, outcome):
+    result = run(f"""
+import faulthandler
+from pickleproof import pytest_plugin
+
+def test_a(monkeypatch):
+    faulthandler.dump_traceback_later(20, exit=True)
+    calls = []
+    def broken(self, exc):
+        calls.append(exc)
+        if len(calls) == 1:
+            raise {error}
+    monkeypatch.setattr(pytest_plugin.Watcher, "note", broken)
+    try: boom()
+    except lib.Broken: pass
+    finally:
+        faulthandler.cancel_dump_traceback_later()
+        monkeypatch.undo()
+        assert len(calls) < 4
+""")
+    if outcome:
+        result.assert_outcomes(passed=1)
+    else:
+        assert result.ret == pytest.ExitCode.INTERRUPTED
+
+
+def test_a_root_behind_a_link(pytester, monkeypatch):
+    real = pytester.mkdir("real")
+    (real / "lib.py").write_text(LIB)
+    (real / "test_suite.py").write_text(SUITE + FORMS["with"] + HANDLERS["suppress"])
+    link = pytester.path / "link"
+    try:
+        link.symlink_to(real, target_is_directory=True)
+    except OSError:
+        pytest.skip("links are not allowed here")
+    for folder in (link, real):
+        monkeypatch.chdir(folder)
+        for where in (link, real):
+            result = pytester.runpytest_subprocess("--pickleproof=fail", str(where))
+            result.stdout.fnmatch_lines(["lib.Broken breaks a process pool: TypeError: *token*"])
+            assert result.ret == 1
+
+
 def test_says_when_nothing_was_seen(run):
     result = run("def test_a():\n    lib.swallow()\n    pytest.raises(ValueError, int, 'x')")
     result.stdout.fnmatch_lines(["pickleproof: 0 exceptions checked. It sees*"])
