@@ -19,6 +19,7 @@ import sys
 import unittest.case
 import weakref
 from collections import Counter
+from functools import partial
 
 import pytest
 
@@ -112,9 +113,11 @@ class Watcher:
             event = monitoring.events.EXCEPTION_HANDLED
             monitoring.register_callback(tool, event, self._handled)
             monitoring.set_events(tool, event)
-            self.undo.append(lambda: monitoring.free_tool_id(tool))
-            self.undo.append(lambda: monitoring.register_callback(tool, event, None))
-            self.undo.append(lambda: monitoring.set_events(tool, 0))
+            self.undo += [
+                partial(monitoring.free_tool_id, tool),
+                partial(monitoring.register_callback, tool, event, None),
+                partial(monitoring.set_events, tool, 0),
+            ]
             return
 
     def _handled(self, code, offset, exc):
@@ -132,7 +135,7 @@ class Watcher:
             inside = os.path.relpath(os.path.realpath(path), self.root)
         except (OSError, ValueError):
             return False
-        before, installed, after = inside.replace("\\", "/").rpartition("site-packages/")
+        _, installed, after = inside.replace("\\", "/").rpartition("site-packages/")
         if installed:
             return after.partition("/")[0] in self.names and bool(_TEST_FILE.search(after))
         return not inside.startswith("..") and bool(_TEST_FILE.search(inside))

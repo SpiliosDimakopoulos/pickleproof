@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import ast
-import collections.abc as abc
 import datetime
 import enum
 import inspect
@@ -12,7 +11,7 @@ import pickle
 import sys
 import typing
 import uuid
-
+from collections import abc
 
 CALLS: dict = {}  # id of a class -> how the package calls it with keywords, filled by the audit
 

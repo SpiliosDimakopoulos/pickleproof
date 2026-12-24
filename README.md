@@ -77,10 +77,10 @@ a package that already has some, save them first and only new ones will count:
     pickleproof mypackage --baseline pickleproof.txt
 
 `--json FILE` writes everything it found. `classes` has one entry per class, with `cls`, `outcome`
-(`ok`, `depends`, `crash`, `unsendable`, `changed`, `not checked` or `not confirmed`), `error` and, if it could
-be created, `how`. A class that fails also has `fix_on`. `carries` names what the class keeps, and `unsure` the attributes
-for which nothing in the source shows the type; those are not in the printed list. `failed_imports` has the modules that did
-not import, with the reason.
+(`ok`, `depends`, `crash`, `unsendable`, `changed`, `not checked` or `not confirmed`), `error` and,
+if it could be created, `how`. A class that fails also has `fix_on`. `carries` names what the class
+keeps, and `unsure` the attributes for which nothing in the source shows the type; those are not in
+the printed list. `failed_imports` has the modules that did not import, with the reason.
 
 ## Checking the errors in your tests
 
