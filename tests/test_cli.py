@@ -65,6 +65,7 @@ def test_only_calls_that_are_certain_count():
         "Unhashable": "unsendable", "BoolFails": "crash" if _TESTS_TRUTH else "ok",
         "WantsFileError": "ok", "ReboundInModule": "ok", "InDefault": "ok", "Walrus": "ok",
         "ByModuleAlias": "crash", "Order": "ok", "ChangesList": "ok", "Dots": "crash",
+        "Copied": "ok",
     }  # fmt: skip
     assert rows["ModuleAlias"]["how"] == "called (code=...)"
     assert {name for name, row in rows.items() if row.get("by_keyword")} == {

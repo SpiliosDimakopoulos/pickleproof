@@ -7,6 +7,7 @@ Each step is announced before it starts, so the parent knows what to skip after 
 from __future__ import annotations
 
 import ast
+import gc
 import importlib
 import json
 import os
@@ -33,6 +34,7 @@ def subclasses(cls: type):
 
 def package_classes(name: str) -> list:
     """(name, class) of the package's exceptions, going by __module__."""
+    gc.collect()  # attrs and dataclasses replace a class to give it slots and leave the first one behind
     found = {}
     for cls in subclasses(BaseException):
         module = cls.__module__ if isinstance(cls.__module__, str) else ""

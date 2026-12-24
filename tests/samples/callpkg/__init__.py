@@ -1,5 +1,6 @@
 """How a class is called decides whether it breaks. Nothing here imports pickleproof."""
 
+import gc
 import threading
 import typing
 
@@ -119,3 +120,16 @@ class WantsFileError(Exception):
         if not isinstance(error, (FileNotFoundError, ValueError)):
             raise TypeError(error)
         super().__init__(error)
+
+
+gc.disable()  # so that the first `Copied` is still there when the classes are listed
+
+
+def copied(cls):
+    """Replaces the class with a copy, as attrs and dataclasses do for slots."""
+    return type(cls)(cls.__name__, cls.__bases__, {"__module__": cls.__module__})
+
+
+@copied
+class Copied(Exception):
+    pass
