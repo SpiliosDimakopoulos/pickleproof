@@ -287,4 +287,6 @@ def test_the_extra_that_brings_a_missing_library(monkeypatch):
     )
     libraries, name = cli.missing({"package": "moto", "failed_imports": failed})
     assert name == "mo-to"
+    if sys.version_info < (3, 10):  # it has no list of its own modules
+        assert libraries.pop("json") is None
     assert libraries == {"py_parsing": "glue", "docker": "all", "other": None}
