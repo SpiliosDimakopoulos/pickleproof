@@ -111,6 +111,14 @@ def _same(a, b, depth: int = 0) -> bool:
     return True
 
 
+def _is_false(exc) -> bool:
+    """Future.result() tests `if self._exception`, so the caller of such an exception gets None."""
+    try:
+        return not exc
+    except Exception:
+        return False
+
+
 def compare(cls: type, text: str, before: dict, got: object) -> list:
     """Names of what differs. Values are left out because they may be secrets."""
     if type(got) is not cls:
@@ -160,4 +168,6 @@ def check(exc: BaseException) -> Result:
         except BaseException as err:
             return Result(name, CRASH, type(err).__name__, _text(err))
         changes = compare(type(exc), text, before, got)
+        if _is_false(got):
+            changes.append("dropped because it is false")
     return Result(name, CHANGED if changes else OK, changes=changes)

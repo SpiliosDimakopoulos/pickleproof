@@ -25,6 +25,8 @@ def test_every_class_is_accounted_for(rows):
         "Refuses": "not checked", "Nested": "crash",
         "Immutable": "crash" if _SETS_TRACEBACK else "ok", "Frozen": "crash" if _SETS_TRACEBACK else "ok",
         "Shop": "ok", "ShopCrash": "crash", "ShopFine": "ok",
+        "Loose": "ok", "LeftBehind": "not checked", "Many": "changed",
+        "ByKeyword": "crash", "ByKeywordUnused": "ok",
     }  # fmt: skip
 
 
@@ -40,6 +42,15 @@ def test_fix_is_offered_only_where_it_works(rows):
         )
         assert "frozen=True" in rows["Frozen"]["why"]
     assert rows["ShopCrash"]["fix_on"] == "badpkg.ShopCrash"  # on Shop it would harm ShopFine
+
+
+def test_keywords_as_the_package_calls_it(rows):
+    assert rows["ByKeyword"]["how"] == "called 0 code,detail"
+    assert rows["ByKeyword"]["fix_on"] == "badpkg.ByKeyword"
+    assert rows["ByKeywordUnused"]["by_keyword"] == "crash"
+    proof = _run.prove([rows["ByKeyword"], {**rows["Many"], "how": "required"}])
+    assert proof["badpkg.ByKeyword"]["proof"] == "breaks the pool"
+    assert proof["badpkg.Many"]["proof"] == "not proven: nothing was raised"
 
 
 def test_real_pool_agrees(rows):
@@ -85,11 +96,11 @@ def test_command_and_baseline(tmp_path, capsys):
     out = capsys.readouterr().out
     assert (
         "badpkg.Crash" in out
-        and "1 not checked" in out
+        and "2 not checked" in out
         and "badpkg.broken" in out
         and "def __reduce__" in out
     )
-    assert len(json.loads(data.read_text())["classes"]) == 22
+    assert len(json.loads(data.read_text())["classes"]) == 27
     assert main(["badpkg", "--no-proof", "--write-baseline", str(baseline)]) == 0
     assert main(["badpkg", "--no-proof", "--baseline", str(baseline)]) == 0
     kept = [line for line in baseline.read_text().splitlines() if "OsCrash" not in line]

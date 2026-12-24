@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ._build import build
+from ._build import build, called
 from ._check import OK, check
 
 SNIPPET = """\
@@ -46,6 +46,11 @@ def package_bases(cls: type, package: str) -> list:
 
 
 def instance(cls: type, how: str) -> BaseException:
+    if how.startswith(("called ", "by ")):
+        exc = called(cls, how)
+        if exc is not None:
+            return exc
+        raise LookupError(how)
     for name, exc in build(cls):
         if name == how:
             return exc

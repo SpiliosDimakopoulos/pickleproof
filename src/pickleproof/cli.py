@@ -50,7 +50,11 @@ def _what(row: dict) -> str:
         text = "differs: " + ", ".join(row["changes"][:6])
     else:
         text = f"{row['error_type']}: {row['error']}"
-    return text + (" (seen with the optional arguments filled)" if row["how"] == "optional" else "")
+    if row["how"] == "optional":
+        return text + " (seen with the optional arguments filled)"
+    if row["how"].startswith("called"):
+        return text + " (seen with keyword arguments, as the package calls it)"
+    return text
 
 
 def _print_list(title: str, lines: list, limit: int | None) -> None:
@@ -140,7 +144,12 @@ def report(result: dict, known: set, show_all: bool) -> list:
         None,
     )
     _print_list(
-        "Not checked, no instance could be built:",
+        "Fine, but not if called with keywords (warning):",
+        [row["cls"] for row in result["classes"] if row.get("by_keyword")],
+        None if show_all else 10,
+    )
+    _print_list(
+        "Not checked:",
         [f"{row['cls']}: {row['error']}" for row in rows["not checked"]],
         None if show_all else 10,
     )

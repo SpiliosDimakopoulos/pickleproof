@@ -56,7 +56,7 @@ Suggested fix, tried on each class counted here:
 ```
 
 The command imports the modules of the package in a child process and creates each exception class
-with made-up arguments. "Cannot be sent" means that the worker fails to pickle the exception, so a
+with made-up arguments, passed in the ways its signature allows and the package's own code uses. "Cannot be sent" means that the worker fails to pickle the exception, so a
 pickling error arrives instead. "Changed" means that it arrives with a different message or without
 some of its data; this is only a warning. Classes it could not create are listed as "not checked".
 
@@ -94,10 +94,13 @@ A single exception can be checked with `pickleproof.check(exc).ok`.
 ## Limits
 
 The command imports the package, so do not run it on code you do not trust. It leaves out tests,
-examples, benchmarks, vendored code and folders without an `__init__.py`, and does not see classes
-created at run time or in modules that fail to import. Those modules are listed but do not change
-the exit code. Since the arguments are made up, a class can also fail on real data that pickleproof
-did not think of.
+examples, benchmarks and vendored code, and folders without an `__init__.py` that the package does not
+import. It does not see classes created at run time or in modules that fail to import. Those modules
+are listed but do not change the exit code.
+
+"Fine" from the command means fine with made-up arguments. It cannot show a fault that comes from
+what a real exception holds, such as a connection, a request or a local function. Use the pytest
+plugin for that, on tests that raise the exception for real.
 
 The suggested fix was tried on the listed classes, not on subclasses defined elsewhere. Read it
 before using it.

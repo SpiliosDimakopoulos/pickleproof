@@ -3,6 +3,8 @@
 import dataclasses
 import threading
 
+from .loose.errors import Loose  # noqa: F401
+
 
 class Fine(Exception):
     pass
@@ -137,3 +139,30 @@ class DropsConnection(Exception):
         cls, args, state = super().__reduce__()
         state["connection"] = None
         return cls, args, state
+
+
+class ByKeyword(Exception):
+    """Like fastapi.HTTPException: without super().__init__(), args has only what came by position."""
+
+    def __init__(self, code, detail=None):
+        self.code = code
+        self.detail = detail
+
+
+class ByKeywordUnused(ByKeyword):
+    pass
+
+
+class Many(Exception):
+    """False without errors, like pip's HashErrors."""
+
+    def __init__(self):
+        super().__init__()
+        self.errors = []
+
+    def __bool__(self):
+        return bool(self.errors)
+
+
+def fail():
+    raise ByKeyword(code=7, detail="v")
