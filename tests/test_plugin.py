@@ -1,3 +1,5 @@
+import sys
+
 import pytest
 
 LIB = """
@@ -10,6 +12,10 @@ class Broken(Exception):
 
 class Good(Exception):
     pass
+
+def swallow():
+    try: raise Good("x")
+    except Good: pass
 
 class Quoting(Exception):
     def __init__(self, token):
@@ -125,23 +131,24 @@ def test_a_check_does_not_change_the_test(run):
     result.stdout.fnmatch_lines(["lib.Noisy arrives changed: attribute connection"])
 
 
-def test_a_builtin_exception_is_not_kept(run):
-    """Its traceback would keep the objects of the test alive. Found with the suite of scrapy."""
-    result = run("""
+@pytest.mark.parametrize("error", ["ZeroDivisionError('x')", "lib.Broken('x', token=1)"])
+def test_the_objects_of_the_test_are_not_kept(run, error):
+    """The traceback of a kept exception would do that. Found with the suite of scrapy."""
+    result = run(f"""
 import gc, weakref
 
 class Thing:
     pass
 
 def fail(thing):
-    1 / 0
+    raise {error}
 
 def test_a():
     thing = Thing()
     ref = weakref.ref(thing)
     gc.disable()
     try:
-        with pytest.raises(ZeroDivisionError):
+        with pytest.raises(Exception):
             fail(thing)
         del thing
         assert ref() is None
@@ -149,6 +156,61 @@ def test_a():
         gc.enable()
 """)
     result.assert_outcomes(passed=1)
+
+
+HANDLERS = {
+    "except": """
+def test_a():
+    try: boom()
+    except lib.Broken: pass
+""",
+    "helper": """
+import contextlib
+
+@contextlib.contextmanager
+def expect(kind):
+    try: yield
+    except kind: pass
+    else: assert False
+
+def test_a():
+    with expect(lib.Broken): boom()
+""",
+    "suppress": """
+import contextlib
+
+def test_a():
+    with contextlib.suppress(lib.Broken): boom()
+""",
+}
+
+
+@pytest.mark.skipif(not hasattr(sys, "monitoring"), reason="needs Python 3.12")
+@pytest.mark.parametrize("form", HANDLERS)
+def test_sees_what_the_tests_catch_themselves(run, form):
+    result = run(HANDLERS[form])
+    result.assert_outcomes(passed=1)
+    result.stdout.fnmatch_lines(["lib.Broken breaks a process pool: TypeError: *token*"])
+
+
+def test_says_when_nothing_was_seen(run):
+    result = run("def test_a():\n    lib.swallow()\n    pytest.raises(ValueError, int, 'x')")
+    result.stdout.fnmatch_lines(["pickleproof: 0 exceptions checked. It sees*"])
+    assert result.ret == 0
+
+
+def test_an_exception_counts_once_and_as_it_was_last_seen(run):
+    result = run("""
+def outer():
+    try: raise lib.Good("x")
+    except lib.Good as error:
+        error.lock = __import__("threading").Lock()
+        raise
+
+def test_a():
+    with raises(lib.Good): outer()
+""")
+    result.stdout.fnmatch_lines(["lib.Good cannot be sent from a worker: TypeError*lock*"])
 
 
 def test_xdist(run):
@@ -197,14 +259,12 @@ def test_only_real_mocks_are_ignored():
     assert not _MOCK.search("cannot pickle 'MockTransport' object")
 
 
-def test_silent_when_clean_or_off(run, pytester):
+def test_one_line_when_clean_and_silent_when_off(run, pytester):
     clean = run(
         "def test_a():\n    with raises(lib.Good): raise lib.Good('x')\n\ndef test_b():\n    with raises(ValueError): int('x')"
     )
-    assert (
-        "pickleproof"
-        not in clean.stdout.str().split("test session starts")[1].split("collected")[1]
-    )
+    said = [line for line in clean.outlines if "pickleproof" in line and "plugins:" not in line]
+    assert said == ["pickleproof: 1 exception classes checked, nothing to report."]
     assert "lib.Broken" not in run(FORMS["with"], "--pickleproof=off").stdout.str()
     assert "lib.Broken" not in pytester.runpytest_subprocess().stdout.str()
 

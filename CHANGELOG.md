@@ -13,8 +13,12 @@
 - Arguments annotated as `OSError` get one, and those annotated as a subclass mostly do too.
 - `--strict` gives exit code 2 if a module does not import and no class fails.
 - `--baseline` with a file that does not exist is an error. `--write-baseline` says what it saved.
-- The pytest plugin no longer keeps builtin exceptions until the end of the test. This made a test of
-  scrapy fail that expects an object to be freed.
+- New answer "depends on what it carries", a warning: the class is fine with made-up arguments but keeps
+  an object that may not pickle, such as a request or a callback. The attribute is named.
+- The pytest plugin keeps a copy of an exception without its traceback until the end of the test, and
+  builtin exceptions not at all. Before, a test that expects an object to be freed could fail.
+- From Python 3.12 the plugin also sees exceptions that the tests catch with `except` or a helper.
+- The plugin prints one line when it found nothing, and says so when it saw no exception at all.
 
 ## 0.1.0
 

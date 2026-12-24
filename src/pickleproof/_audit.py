@@ -19,6 +19,8 @@ import tokenize
 import types
 import warnings
 
+from ._carries import ARGS, OBJECT, PLAIN, SET, UNKNOWN, Reader, carried, names_of, worst
+
 # Tests, examples and vendored copies are not the package's own errors.
 _SKIP = re.compile(
     r"(^|\.)(_?tests?|_?testing|conftest|__main__|setup|examples?|benchmarks?"
@@ -117,6 +119,7 @@ _SCOPES = (
     ast.GeneratorExp,
 )
 _UNKNOWN = object()
+DEPENDS = "depends"  # fine with made-up arguments, but it keeps an object that may not pickle
 
 
 class _Calls(ast.NodeVisitor):
@@ -126,9 +129,12 @@ class _Calls(ast.NodeVisitor):
     that the module binds more than once.
     """
 
-    def __init__(self, module, tree, deadline: float):
+    def __init__(self, module, tree, deadline: float, ours: dict):
         self.module, self.deadline = module, deadline
         self.scopes: list = []  # (is a class body, name -> object)
+        self.around: list = []  # the nodes of these scopes
+        self.handlers: list = []  # (name, what the `except` clause catches)
+        self.ours: dict = ours  # id -> class
         self.found: list = []  # (class, how)
         self.rebound = {
             n for node in ast.walk(tree) if isinstance(node, ast.Global) for n in node.names
@@ -217,13 +223,70 @@ class _Calls(ast.NodeVisitor):
                 for outer in value:
                     self.visit(outer)
         self.scopes.append((isinstance(node, ast.ClassDef), self._bound(node)))
+        self.around.append(node)
         try:
             for inner in body:
                 self.visit(inner)
         finally:
             self.scopes.pop()
+            self.around.pop()
+
+    def _judge(self, node) -> tuple:
+        try:
+            return Reader(self.module, self._resolve, self.around).judge(node)
+        except RecursionError:
+            return UNKNOWN, ""
+
+    def visit_ExceptHandler(self, node):
+        caught = [self._resolve(n) for n in names_of(node.type)]
+        self.handlers.append((node.name, caught))
+        try:
+            self.generic_visit(node)
+        finally:
+            self.handlers.pop()
+
+    def visit_Assign(self, node):
+        for target in node.targets:
+            if isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
+                for cls in self._exceptions(target.value.id):
+                    was = SET.setdefault(id(cls), {}).get(target.attr)
+                    found = self._judge(node.value)
+                    if found[0] != PLAIN:
+                        why = f"{found[1] or 'unknown'}, set in {self.module.__name__}"
+                        SET[id(cls)][target.attr] = worst([was, (found[0], why)])
+        self.generic_visit(node)
+
+    def _exceptions(self, name: str) -> list:
+        """The package's exceptions that the variable may hold."""
+        functions = [n for n in self.around if not isinstance(n, ast.ClassDef)]
+        if name == "self":
+            if not functions or getattr(functions[0], "name", "") in ("__init__", "__new__"):
+                return []  # building it shows that
+            owner = self.module
+            for node in self.around[: self.around.index(functions[0])]:
+                owner = _member(owner, node.name)
+            return [owner] if id(owner) in self.ours else []
+        found = []
+        for held, caught in reversed(self.handlers):
+            if held == name:
+                found += caught
+                break
+        for node in ast.walk(functions[-1]) if functions else ():
+            if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
+                if any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
+                    found.append(self._resolve(node.value.func))
+        return [cls for cls in found if id(cls) in self.ours]
 
     def visit_Call(self, node):
+        target = self._resolve(node.func)
+        if (
+            id(target) in self.ours
+            and all(k.arg for k in node.keywords)
+            and not any(isinstance(a, ast.Starred) for a in node.args)
+            and len(ARGS.setdefault(id(target), [])) < 200
+        ):
+            args = [self._judge(a) for a in node.args]
+            ARGS[id(target)].append((args, {k.arg: self._judge(k.value) for k in node.keywords}))
         if (
             node.keywords
             and all(k.arg for k in node.keywords)
@@ -231,7 +294,7 @@ class _Calls(ast.NodeVisitor):
         ):
             args = [_literal(a) for a in node.args]
             args += [f"{k.arg}={_literal(k.value)}" for k in node.keywords]
-            self.found.append((self._resolve(node.func), f"called ({', '.join(args)})"))
+            self.found.append((target, f"called ({', '.join(args)})"))
         self.generic_visit(node)
 
 
@@ -268,7 +331,7 @@ def find_calls(name: str, classes: list, failed: set, limit: float = 20, most: i
     Returns {id of the class: calls} and the module where the time ran out, if it did. A class
     has at most `most` calls, first those that pass other arguments and then those with other values.
     """
-    ours = {id(cls) for _, cls in classes}
+    ours = {id(cls): cls for _, cls in classes}
     found: dict = {}
     cut_at = ""
     if not ours:
@@ -295,7 +358,7 @@ def find_calls(name: str, classes: list, failed: set, limit: float = 20, most: i
             if not mention.search(source):
                 continue
             tree = ast.parse(source)
-            calls = _Calls(loaded, tree, deadline)
+            calls = _Calls(loaded, tree, deadline, ours)
             try:
                 calls.visit(tree)
             except TimeoutError:
@@ -336,6 +399,14 @@ def check_class(cls: type) -> dict:
     if best is None:
         return {"outcome": "not checked", "error": "no way to build it"}
     how, result = best
+    carries = {}
+    if result.outcome in (OK, CHANGED):
+        try:
+            carries = carried(cls)
+        except KeyboardInterrupt:
+            raise
+        except BaseException:
+            pass
     by_keyword = ""
     if result.outcome in (OK, CHANGED):
         try:
@@ -346,14 +417,17 @@ def check_class(cls: type) -> dict:
             raise
         except BaseException:
             pass
+    kept = {k: why or "unknown" for k, (what, why) in carries.items() if what == OBJECT}
     return {
-        "outcome": result.outcome,
+        "outcome": DEPENDS if kept and result.ok else result.outcome,
         "how": how,
         "error_type": result.error_type,
         "error": result.error[:300],
         "changes": result.changes,
         "key": result.key,
         "by_keyword": by_keyword,
+        "carries": kept,
+        "unsure": {k: why or "unknown" for k, (what, why) in carries.items() if what != OBJECT},
     }
 
 
@@ -406,7 +480,7 @@ def main() -> None:
         say(event="check", cls=key)
         row = check_class(cls)
         say(event="class", cls=key, module=cls.__module__, **row)
-        if row["outcome"] == "ok":
+        if row["outcome"] in ("ok", DEPENDS):
             healthy.append(cls)
         if row["outcome"] in ("crash", "unsendable", "changed"):
             failing.append((key, cls, row))

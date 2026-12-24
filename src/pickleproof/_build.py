@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import ast
-import collections.abc as abc
 import datetime
 import enum
 import inspect
@@ -12,7 +11,7 @@ import pickle
 import sys
 import typing
 import uuid
-
+from collections import abc
 
 CALLS: dict = {}  # id of a class -> how the package calls it with keywords, filled by the audit
 
@@ -298,7 +297,7 @@ def _value(param, hints, plan, keys):
     return value if _pickles(value) else StandIn(param.name)
 
 
-def _attempt(cls, func, params, hints, plan, optional):
+def _attempt(cls, func, params, hints, plan, optional, given=None):
     """Call the class. If it raises KeyError for a missing keyword, add that and try again."""
     takes_kwargs = any(p.kind is p.VAR_KEYWORD for p in params)
     keys: list = []
@@ -309,7 +308,7 @@ def _attempt(cls, func, params, hints, plan, optional):
                 p.default is not p.empty and p.name not in optional
             ):
                 continue
-            value = _value(p, hints, plan, keys)
+            value = given[p.name] if given and p.name in given else _value(p, hints, plan, keys)
             if p.kind is p.KEYWORD_ONLY or (
                 p.default is not p.empty and p.kind is not p.POSITIONAL_ONLY
             ):
