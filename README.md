@@ -83,7 +83,9 @@ pickleproof is also a pytest plugin. It is off until you ask for it:
 
 It then checks the exceptions your tests catch with `pytest.raises` or `assertRaises` and lists the
 bad ones after the run. The check comes after each test and runs the constructor of the exception
-once more, which a fixture that counts such calls would notice. To make the run fail:
+once more, which a fixture that counts such calls would notice. Until then the plugin keeps the
+exception, and with it what its traceback refers to: a test that expects an object to be freed right
+after such an exception can fail. Builtin exceptions are not checked and not kept. To make the run fail:
 
 ```ini
 [pytest]

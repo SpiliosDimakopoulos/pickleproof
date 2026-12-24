@@ -122,7 +122,13 @@ class Watcher:
             self.undo.pop()()
 
     def note(self, exc: BaseException) -> None:
-        """Keep an exception for later: a check in the middle of the test could change its result."""
+        """Keep an exception for later: a check in the middle of the test could change its result.
+
+        So could keeping it, as its traceback holds the objects of the test. The ones that are
+        never checked are not kept.
+        """
+        if _not_ours(type(exc)):
+            return
         name = class_name(type(exc))
         if self.seen[name] < _PER_CLASS:
             self.seen[name] += 1
@@ -147,13 +153,9 @@ class Watcher:
 
     def _owner(self, cls):
         """Return "project", "dependency", or None for builtins and classes defined in tests."""
-        top = (cls.__module__ or "").partition(".")[0]
-        if (
-            "<locals>" in cls.__qualname__
-            or top in ("builtins", "__main__")
-            or top in getattr(sys, "stdlib_module_names", ())
-        ):
+        if _not_ours(cls):
             return None
+        top = (cls.__module__ or "").partition(".")[0]
         path = getattr(sys.modules.get(cls.__module__), "__file__", None) or ""
         inside = (
             os.path.relpath(os.path.realpath(path), self.root)
@@ -252,6 +254,16 @@ class Watcher:
         packages = sorted({f["cls"].partition(".")[0] for f in faults})
         if packages:
             write(f"For a proof and a fix: pickleproof {packages[0]}")
+
+
+def _not_ours(cls) -> bool:
+    """Builtins and classes defined inside a function; decided by name, without touching files."""
+    top = str(cls.__module__ or "").partition(".")[0]
+    return (
+        "<locals>" in cls.__qualname__
+        or top in ("builtins", "__main__")
+        or top in getattr(sys, "stdlib_module_names", ())
+    )
 
 
 @contextlib.contextmanager
