@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from pickleproof import _run
+from pickleproof import _run, cli
 from pickleproof._audit import check_class
 from pickleproof._check import _SETS_TRACEBACK, _TESTS_TRUTH
 from pickleproof.cli import main
@@ -231,3 +231,62 @@ def test_a_response_need_not_be_that_of_requests(monkeypatch):
     monkeypatch.setitem(sys.modules, "httpx", None)
     monkeypatch.setitem(sys.modules, "requests", SimpleNamespace(Response=Response))
     assert check_class(badpkg.BytesOnly)["outcome"] == "ok"
+
+
+def test_a_lazy_object_does_not_end_the_audit():
+    result = _run.audit("lazypkg")
+    assert result["error"] is None and result["calls_cut_at"] is None
+    assert list(result["failed_imports"]) == ["lazypkg.extra"]
+    rows = {row["cls"]: row for row in result["classes"]}
+    assert rows["lazypkg.errors.Coded"]["outcome"] == "ok"
+    assert rows["lazypkg.errors.Coded"]["how"] == "required"
+
+
+def test_a_class_whose_package_failed_after_it_loaded_is_checked(capsys):
+    assert main(["lazypkg"]) == 1
+    out = capsys.readouterr().out
+    assert "lazypkg.extra.errors.LeftBehind" in out and "0 not checked" in out
+    assert "in a real pool: breaks the pool" in out
+    assert "2 classes of lazypkg.extra" in out
+    assert "not installed: a_missing_library" in out
+
+
+def test_such_a_class_is_delivered_if_it_is_fine():
+    row = {"cls": "lazypkg.extra.errors.Whole", "module": "lazypkg.extra.errors", "how": "required"}
+    assert _run.prove([{**row, "behind": "lazypkg.extra"}])[row["cls"]]["proof"] == "arrives"
+
+
+def test_what_dies_after_the_imports_blames_no_module(tmp_path, monkeypatch):
+    source = "import os, threading\n\nclass Meta(type):\n    @property\n    def __module__(cls):\n"
+    source += "        os._exit(3)\n\nclass Kills(Exception, metaclass=Meta):\n    pass\n"
+    (tmp_path / "dying").mkdir()
+    (tmp_path / "dying" / "__init__.py").write_text("")
+    (tmp_path / "dying" / "last.py").write_text(source)
+    monkeypatch.chdir(tmp_path)
+    result = _run.audit("dying")
+    assert "stopped at the package's own calls" in result["error"]
+    assert result["failed_imports"] == {}
+
+
+def test_the_extra_that_brings_a_missing_library(monkeypatch):
+    requires = [
+        "werkzeug>=2",
+        "py-parsing>=3; extra == 'all'",
+        "docker; extra == 'all'",
+        'py_parsing>=3; python_version > "3" and extra == "glue"',
+        "docker; extra == 'glue'",
+        "py-parsing; extra == 'a'",
+    ]
+    found = SimpleNamespace(metadata={"Name": "mo-to"}, requires=requires)
+    monkeypatch.setattr(cli.metadata, "packages_distributions", lambda: {}, raising=False)
+    monkeypatch.setattr(cli.metadata, "distribution", lambda name: found)
+    none = "ModuleNotFoundError: No module named "
+    failed = {"moto.glue": f"{none}'py_parsing'", "moto.x": f"{none}'docker'"}
+    failed.update(
+        {"moto.y": f"{none}'other'", "moto.z": f"{none}'yaml.gone'", "moto.w": f"{none}'json'"}
+    )
+    libraries, name = cli.missing({"package": "moto", "failed_imports": failed})
+    assert name == "mo-to"
+    if sys.version_info < (3, 10):  # it has no list of its own modules
+        assert libraries.pop("json") is None
+    assert libraries == {"py_parsing": "glue", "docker": "all", "other": None}

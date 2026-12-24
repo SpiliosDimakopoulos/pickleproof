@@ -16,7 +16,12 @@ _ONCE = 60
 
 def find_class(key: str, module: str):
     """`key` is module.qualname, and the qualname may have dots of its own."""
-    target = importlib.import_module(module)
+    try:
+        target = importlib.import_module(module)
+    except Exception:
+        if module not in sys.modules:
+            raise
+        target = sys.modules[module]  # it loaded, only its package failed after that
     for part in key[len(module) + 1 :].split("."):
         target = getattr(target, part)
     return target
@@ -104,6 +109,11 @@ def main() -> None:
     def one(job: dict) -> dict:
         args = job["cls"], job["module"], job["how"]
         started = time.monotonic()
+        if job.get("behind"):  # pickle would import it here, and take the failure for its own
+            try:
+                find_class(job["cls"], job["module"])
+            except BaseException as err:
+                return {"cls": job["cls"], "proof": f"not proven: {type(err).__name__} on import"}
         found = {"cls": job["cls"], "proof": in_executor(*args)}
         if options.get("mp_pool"):
             found["mp_pool"] = in_mp_pool(*args)

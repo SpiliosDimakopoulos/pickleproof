@@ -87,7 +87,7 @@ def audit(name: str, timeout: float = 240, silence: float = 60) -> dict:
     skip_fix: list = []
     while True:
         rows, failed, modules, last, done, cut, fatal = {}, {}, 0, None, False, None, None
-        path, fixing, calls_cut, left_out = None, False, None, {}
+        path, fixing, calls_cut, left_out, read = None, False, None, {}, False
         left = max(5.0, deadline - time.monotonic())
         options = {"name": name, "skip": skip, "skip_fix": skip_fix}
         options["import_budget"] = left * 0.6
@@ -97,6 +97,8 @@ def audit(name: str, timeout: float = 240, silence: float = 60) -> dict:
             kind = event.pop("event")
             if kind == "import":
                 modules, last = modules + 1, event["module"]
+            elif kind == "imported":
+                last, read = None, True  # what comes next is no fault of the last module
             elif kind == "found":
                 path = event["path"]
             elif kind == "failed":
@@ -136,11 +138,10 @@ def audit(name: str, timeout: float = 240, silence: float = 60) -> dict:
             break
         (skip_fix if fixing else skip).append(last)
     if not done and not fatal:
-        fatal = (
-            f"stopped at {last} after {time.monotonic() - started:.0f} s"
-            if last
-            else "the child process did not start"
-        )
+        fatal = "the child process did not start"
+        if last or read:
+            where = last or "the package's own calls"
+            fatal = f"stopped at {where} after {time.monotonic() - started:.0f} s"
     return {
         "package": name,
         "path": path,
@@ -160,7 +161,12 @@ def prove(classes: list, jobs: int = 3, mp_pool: bool = False, timeout: float = 
     if not classes:
         return {}
     todo = [
-        {"cls": c["cls"], "module": c.get("module") or c["cls"].rpartition(".")[0], "how": c["how"]}
+        {
+            "cls": c["cls"],
+            "module": c.get("module") or c["cls"].rpartition(".")[0],
+            "how": c["how"],
+            "behind": bool(c.get("behind")),
+        }
         for c in classes
     ]
     child = _spawn("pickleproof._prove", stdin=subprocess.PIPE)

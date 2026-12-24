@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import textwrap
 from collections import Counter, defaultdict
+from importlib import metadata
 from pathlib import Path
 
 from . import _run
@@ -108,6 +110,48 @@ def _print_fixes(rows: list, new: str) -> None:
     _print_list("No fix found:", unfixed, None)
 
 
+def missing(result: dict) -> tuple:
+    """Libraries the package wanted and did not find: {library: extra or None}, and its distribution."""
+    wanted: dict = {}
+    builtin = getattr(sys, "stdlib_module_names", ())  # fcntl on Windows: nothing to install
+    for module, why in result["failed_imports"].items():
+        found = re.match(r"ModuleNotFoundError: No module named '([^'.]+)'", why)
+        if found and found[1] not in builtin:
+            wanted.setdefault(found[1], module)
+    try:
+        # Python 3.9 cannot tell which distribution holds a package; most have the same name.
+        holders = getattr(metadata, "packages_distributions", dict)()
+        top = result["package"].partition(".")[0]
+        dist = metadata.distribution(sorted(set(holders.get(top, [top])))[0])
+        name, requires = dist.metadata["Name"], dist.requires or []
+    except Exception:
+        return dict.fromkeys(wanted), None
+    extras = defaultdict(set)
+    for line in requires:
+        library = re.match(r"[\w.-]+", line)
+        for extra in re.findall(r"extra\s*==\s*['\"]([^'\"]+)", line) if library else ():
+            extras[extra].add(re.sub(r"[-_.]+", "-", library[0]).lower())
+    chosen = {}
+    for library, module in wanted.items():
+        having = [e for e, inside in extras.items() if library.replace("_", "-").lower() in inside]
+        # The extra named like the module, or else the smallest.
+        having.sort(key=lambda e: (e not in module.split("."), len(extras[e]), e))
+        chosen[library] = having[0] if having else None
+    return chosen, name
+
+
+def _print_missing(result: dict) -> None:
+    libraries, name = missing(result)
+    extras = sorted({extra for extra in libraries.values() if extra})
+    if extras:
+        print(
+            f'\nTo check more, install what is optional: pip install "{name}[{",".join(extras)}]"'
+        )
+    others = sorted(library for library, extra in libraries.items() if not extra)
+    if others:
+        print(f"\nLibraries that are not installed: {', '.join(others)}")
+
+
 def report(result: dict, known: set, show_all: bool) -> list:
     """Print the findings and return the new faults."""
     if result["error"] and not result["classes"]:
@@ -134,7 +178,7 @@ def report(result: dict, known: set, show_all: bool) -> list:
     if result["import_cut_at"]:
         print(f"Incomplete: out of time for imports at {result['import_cut_at']}; raise --timeout")
     if result["calls_cut_at"]:
-        print(f"Out of time for reading the package's own calls at {result['calls_cut_at']}")
+        print(f"Not all of the package's own calls were read, first at {result['calls_cut_at']}")
     faults = [row for outcome in FAULTS for row in rows[outcome]]
     new = [row for row in faults if row["key"] not in known]
     if len(new) < len(faults):
@@ -182,6 +226,13 @@ def report(result: dict, known: set, show_all: bool) -> list:
         None if show_all else 10,
     )
     _print_list("Not imported:", failed, None if show_all else 5)
+    behind = Counter(row["behind"] for row in result["classes"] if row.get("behind"))
+    _print_list(
+        "Checked although the package around them did not import:",
+        [f"{_count(n, 'class', 'es')} of {module}" for module, n in sorted(behind.items())],
+        None if show_all else 5,
+    )
+    _print_missing(result)
     _print_list(
         "Left out:",
         [f"{module}: {why}" for module, why in result["left_out"].items()],
