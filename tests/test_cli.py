@@ -1,8 +1,11 @@
 import json
+import sys
+from types import SimpleNamespace
 
 import pytest
 
 from pickleproof import _run
+from pickleproof._audit import check_class
 from pickleproof._check import _SETS_TRACEBACK, _TESTS_TRUTH
 from pickleproof.cli import main
 
@@ -21,7 +24,7 @@ def test_every_class_is_accounted_for(rows):
         "Crash": "crash", "CrashChild": "crash", "NeedsNode": "depends", "Format": "crash",
         "FromNew": "ok", "OsCrash": "crash", "HoldsLock": "unsendable",
         "Prefix": "changed", "LosesOptional": "changed", "Slotted": "changed",
-        "DropsConnection": "changed",
+        "DropsConnection": "changed", "Rebuilt": "replaced", "BytesOnly": "ok", "NumberFirst": "ok",
         "Refuses": "not checked", "Nested": "crash",
         "Immutable": "crash" if _SETS_TRACEBACK else "ok", "Frozen": "crash" if _SETS_TRACEBACK else "ok",
         "Shop": "ok", "ShopCrash": "crash", "ShopFine": "ok",
@@ -35,6 +38,7 @@ def test_fix_is_offered_only_where_it_works(rows):
     assert rows["Prefix"]["fix_on"] == "badpkg.Prefix"
     assert rows["HoldsLock"]["fix_on"] is None and "lock" in rows["HoldsLock"]["why"]
     assert rows["Slotted"]["fix_on"] is None
+    assert rows["Rebuilt"]["fix_on"] == "badpkg.Rebuilt"
     if _SETS_TRACEBACK:
         assert (rows["Immutable"]["fix_on"], rows["Immutable"]["fix_kind"]) == (
             "badpkg.Refusing",
@@ -83,7 +87,8 @@ def test_only_calls_that_are_certain_count():
 
 def test_real_pool_agrees(rows):
     chosen = [
-        rows[n] for n in ("Fine", "Nested", "Frozen", "Crash", "HoldsLock", "OsCrash", "Prefix")
+        rows[n]
+        for n in ("Fine", "Nested", "Frozen", "Crash", "HoldsLock", "OsCrash", "Prefix", "Rebuilt")
     ]
     proofs = {
         k.rpartition(".")[2]: v["proof"]
@@ -92,7 +97,7 @@ def test_real_pool_agrees(rows):
     assert proofs == {
         "Nested": "breaks the pool", "Frozen": "breaks the pool" if _SETS_TRACEBACK else "arrives",
         "Fine": "arrives", "Prefix": "arrives", "Crash": "breaks the pool", "OsCrash": "breaks the pool",
-        "HoldsLock": "arrives as TypeError",
+        "HoldsLock": "arrives as TypeError", "Rebuilt": "arrives as Base",
     }  # fmt: skip
 
 
@@ -128,7 +133,7 @@ def test_command_and_baseline(tmp_path, capsys):
         and "badpkg.broken" in out
         and "def __reduce__" in out
     )
-    assert len(json.loads(data.read_text())["classes"]) == 27
+    assert len(json.loads(data.read_text())["classes"]) == 30
     with pytest.raises(SystemExit) as stop:
         main(["badpkg", "--no-proof", "--baseline", str(baseline)])
     assert stop.value.code == 2 and "no baseline at" in capsys.readouterr().err
@@ -160,6 +165,18 @@ def test_an_incomplete_check_writes_no_baseline(tmp_path):
     assert stop.value.code == 2
 
 
+def test_strict_counts_classes_that_were_not_checked(tmp_path, monkeypatch, capsys):
+    source = "class Refuses(Exception):\n    def __init__(self, x):\n        raise ValueError(x)\n"
+    (tmp_path / "refusing.py").write_text(source)
+    monkeypatch.chdir(tmp_path)
+    assert main(["refusing"]) == 0
+    assert main(["refusing", "--strict"]) == 2
+    assert "1 class not checked" in capsys.readouterr().out
+    assert main(["refusing", "--strict", "--write-baseline", "known.txt"]) == 0
+    assert "refusing.Refuses not checked" in (tmp_path / "known.txt").read_text()
+    assert main(["refusing", "--strict", "--baseline", "known.txt"]) == 0
+
+
 def test_what_an_exception_carries(capsys):
     result = _run.audit("carrypkg")
     assert result["error"] is None and not result["failed_imports"]
@@ -173,11 +190,25 @@ def test_what_an_exception_carries(capsys):
         "SetOutside": {"connection": "the Node itself, set in carrypkg"},
         "SetLater": {"node": "the Node itself, set in carrypkg"},
         "NoInit": {"args": "of type Node"},
+        "PassedOn": {"node": "of type Node"},
+        "Loose": {"op": "of type Node"},
     }
-    assert {name for name, row in rows.items() if row["unsure"]} == {"NoEvidence"}
+    assert {name for name, row in rows.items() if row["unsure"]} == {"NoEvidence", "LeftOut"}
     for row in rows.values():
         assert row["outcome"] == ("depends" if row["carries"] else "ok"), row
     assert main(["carrypkg", "--no-proof"]) == 0  # a warning, never a failure
     out = capsys.readouterr().out
-    assert "4 fine, 8 depend on what they carry" in out
+    assert "5 fine, 10 depend on what they carry" in out
     assert "carrypkg.Annotated: node (of type Node)" in out
+
+
+class Response:  # as that of requests: it pickles, and has no text for a reason yet
+    reason = None
+
+
+def test_a_response_need_not_be_that_of_requests(monkeypatch):
+    import badpkg
+
+    monkeypatch.setitem(sys.modules, "httpx", None)
+    monkeypatch.setitem(sys.modules, "requests", SimpleNamespace(Response=Response))
+    assert check_class(badpkg.BytesOnly)["outcome"] == "ok"

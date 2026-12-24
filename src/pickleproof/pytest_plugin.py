@@ -3,8 +3,8 @@
 From Python 3.12 also those that a file of the tests catches in another way, such as `except`.
 
 Off by default. `--pickleproof=report`, or `pickleproof = report` in the ini file, lists the findings
-after the run; with `fail` an exception of the project that breaks a pool or cannot be sent also
-fails it.
+after the run; with `fail` an exception of the project that breaks a pool, cannot be sent or
+arrives as another class also fails it.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from functools import partial
 
 import pytest
 
-from ._check import CHANGED, CRASH, OK, UNSENDABLE, check, class_name
+from ._check import CHANGED, CRASH, OK, REPLACED, UNSENDABLE, check, class_name
 from ._light import light
 from .cli import read_baseline, write_baseline
 
@@ -300,11 +300,11 @@ class Watcher:
             return
         terminalreporter.section("pickleproof")
         for finding in sorted(faults, key=lambda f: f["key"]):
-            what = (
-                "breaks a process pool"
-                if finding["outcome"] == CRASH
-                else "cannot be sent from a worker"
-            )
+            what = {
+                CRASH: "breaks a process pool",
+                UNSENDABLE: "cannot be sent from a worker",
+                REPLACED: "arrives as another class",
+            }[finding["outcome"]]
             write(f"{finding['cls']} {what}: {finding['error_type']}{finding['error']}")
             write(f"    raised in {finding['test']}")
         for finding in sorted(changed, key=lambda f: f["key"]):

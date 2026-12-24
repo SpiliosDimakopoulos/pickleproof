@@ -58,14 +58,13 @@ def in_executor(key: str, module: str, how: str, fix_on: tuple | None = None) ->
         try:
             pool.submit(throw, key, module, how).result(_ONCE)
             return "is dropped: the caller gets None"
-        except cf.process.BrokenProcessPool:
-            return "breaks the pool"
-        except cf.TimeoutError as err:
-            if type(err).__module__ + "." + type(err).__qualname__ != key:
-                return "hangs"
         except BaseException as err:
             got = f"{type(err).__module__}.{type(err).__qualname__}"
-            if got != key:
+            if got != key:  # by its exact class: a package may have a subclass of these two
+                if type(err) is cf.process.BrokenProcessPool:
+                    return "breaks the pool"
+                if type(err) in (cf.TimeoutError, TimeoutError):
+                    return "hangs"
                 return f"arrives as {type(err).__name__}"
         try:
             pool.submit(abs, -1).result(_ONCE)

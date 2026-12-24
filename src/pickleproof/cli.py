@@ -12,10 +12,11 @@ from pathlib import Path
 from . import _run
 from ._fix import IMMUTABLE_SNIPPET, SNIPPET
 
-FAULTS = ("crash", "unsendable")
+FAULTS = ("crash", "unsendable", "replaced")
 TITLES = {
     "crash": "Crash: ProcessPoolExecutor breaks and multiprocessing.Pool may hang",
     "unsendable": "Cannot be sent: a pickling error arrives instead",
+    "replaced": "Arrives as another class: an `except` for it in the parent does not catch it",
     "changed": "Changed (warning): the message or some data is lost or different",
 }
 
@@ -117,7 +118,8 @@ def report(result: dict, known: set, show_all: bool) -> list:
         f"{result['package']}: {_count(len(result['classes']), 'exception class', 'es')}. "
         f"{len(rows['ok'])} fine, {len(rows['depends'])} depend on what they carry, "
         f"{len(rows['crash'])} crash, "
-        f"{len(rows['unsendable'])} cannot be sent, {len(rows['changed'])} changed, "
+        f"{len(rows['unsendable'])} cannot be sent, "
+        f"{len(rows['replaced'])} arrive as another class, {len(rows['changed'])} changed, "
         f"{len(rows['not checked'])} not checked."
     )
     print(
@@ -187,7 +189,9 @@ def main(argv=None) -> int:
         "--mp-pool", action="store_true", help="try multiprocessing.Pool as well (12 s each)"
     )
     parser.add_argument(
-        "--strict", action="store_true", help="exit with 2 if a module could not be imported"
+        "--strict",
+        action="store_true",
+        help="exit with 2 if a module could not be imported or a class not be checked",
     )
     parser.add_argument("--all", action="store_true", help="do not shorten long lists")
     options = parser.parse_args(argv)
@@ -215,14 +219,23 @@ def main(argv=None) -> int:
     incomplete = result["error"] or result["import_cut_at"]
     if options.strict and result["failed_imports"]:
         incomplete = "not every module was imported"
+    unchecked = [
+        f"{r['cls']} not checked" for r in result["classes"] if r["outcome"] == "not checked"
+    ]
     if options.write_baseline and incomplete:
         print("The baseline was not written because the check is incomplete.")
         return 2
     if options.write_baseline:
         keys = {r["key"] for r in result["classes"] if r["outcome"] in FAULTS}
+        keys.update(unchecked if options.strict else ())
         write_baseline(options.write_baseline, keys)
         print(f"\nSaved {_count(len(keys), 'known failure')} to {options.write_baseline}")
         return 0
     if new:
         return 1
+    if options.strict and set(unchecked) - known:
+        print(
+            f"With --strict, {_count(len(set(unchecked) - known), 'class', 'es')} not checked is a failure."
+        )
+        return 2
     return 2 if incomplete else 0

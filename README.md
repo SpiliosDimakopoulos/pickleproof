@@ -33,7 +33,7 @@ This is groq 1.7.0, shortened:
 
 ```
 $ pickleproof groq
-groq: 16 exception classes. 2 fine, 0 depend on what they carry, 14 crash, 0 cannot be sent, 0 changed, 0 not checked.
+groq: 16 exception classes. 2 fine, 0 depend on what they carry, 14 crash, 0 cannot be sent, 0 arrive as another class, 0 changed, 0 not checked.
 94 modules imported from .venv/lib/python3.12/site-packages/groq, 0 failed. 11.2 s.
 
 Crash: ProcessPoolExecutor breaks and multiprocessing.Pool may hang
@@ -58,7 +58,9 @@ Suggested fix, tried on each class counted here:
 The command imports the modules of the package in a child process and creates each exception class
 with made-up arguments: once with those it requires, once with the optional ones as well, and in up to
 8 of the ways the package's own code calls it with keywords. "Cannot be sent" means that the worker
-fails to pickle the exception, so a pickling error arrives instead. "Changed" means that it arrives
+fails to pickle the exception, so a pickling error arrives instead. "Arrives as another class" means
+that an `except` for the class in the parent does not catch it, because pickling turned it into its
+parent class, for example. "Changed" means that it arrives
 with a different message or without some of its data; this is only a warning. Classes it could not
 create are listed as "not checked".
 
@@ -68,16 +70,20 @@ attribute and what shows it: an annotation, how the class uses the argument, or 
 own code passes to it or sets on it. A test that raises the exception for real gives the answer, with
 the pytest plugin below.
 
-The exit code is 1 if a class crashes or cannot be sent, and 2 if the check could not finish.
-Classes that are "not checked" and modules that do not import do not change it; with `--strict` a
-module that does not import gives 2, unless a class fails, which gives 1. To start using it in CI on
+The exit code is 1 if a class crashes, cannot be sent or arrives as another class, and 2 if the check
+could not finish. Classes that are "not checked" and modules that do not import do not change it; with
+`--strict` each of them gives 2, unless a class fails, which gives 1. To start using it in CI on
 a package that already has some, save them first and only new ones will count:
 
     pickleproof mypackage --write-baseline pickleproof.txt
     pickleproof mypackage --baseline pickleproof.txt
 
+With `--strict` as well, the classes that are "not checked" today are saved too. A new version of
+pickleproof may find more than the one before, so pin it in CI, for example `pickleproof==0.1.1`, and
+write the file again when you update it.
+
 `--json FILE` writes everything it found. `classes` has one entry per class, with `cls`, `outcome`
-(`ok`, `depends`, `crash`, `unsendable`, `changed`, `not checked` or `not confirmed`), `error` and,
+(`ok`, `depends`, `crash`, `unsendable`, `replaced`, `changed`, `not checked` or `not confirmed`), `error` and,
 if it could be created, `how`. A class that fails also has `fix_on`. `carries` names what the class
 keeps, and `unsure` the attributes for which nothing in the source shows the type; those are not in
 the printed list. `failed_imports` has the modules that did not import, with the reason.
@@ -102,11 +108,12 @@ checked and not kept. To make the run fail:
 ```ini
 [pytest]
 pickleproof = fail
-pickleproof_baseline = pickleproof.txt
+pickleproof_baseline = pickleproof-tests.txt
 ```
 
-The baseline is optional and is written by `pytest --pickleproof-write-baseline=pickleproof.txt`.
-Classes that the run did not see keep their line.
+The baseline is optional and is written by `pytest --pickleproof-write-baseline=pickleproof-tests.txt`.
+Classes that the run did not see keep their line. Give it a file of its own: the command and the plugin
+can see different faults in one class, and each would write over the lines of the other.
 
 For CI start with the command, because it looks at every class. The plugin sees fewer classes, but
 with real contents, so use it beside the command if your exceptions hold objects. One that keeps an
