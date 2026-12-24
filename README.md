@@ -57,32 +57,25 @@ Suggested fix, tried on each class counted here:
 
 The command imports the modules of the package in a child process and creates each exception class
 with made-up arguments: once with those it requires, once with the optional ones as well, and in up to
-8 of the ways the package's own code calls it with keywords. "Cannot be sent" means that the worker
-fails to pickle the exception, so a pickling error arrives instead. "Arrives as another class" means
-that an `except` for the class in the parent does not catch it, because pickling turned it into its
-parent class, for example. "Changed" means that it arrives
-with a different message or without some of its data; this is only a warning. Classes it could not
-create are listed as "not checked".
+8 of the ways the package's own code calls it with keywords. It then gives one of these answers:
 
-"Depends on what it carries" is a warning too. The class is fine with made-up arguments, but it keeps
-an object that may not pickle, such as a request, a connection or a callback. The line names the
-attribute and what shows it: an annotation, how the class uses the argument, or what the package's
-own code passes to it or sets on it. An exception of the package that fails or keeps an object itself
-counts as such an object. A test that raises the exception for real gives the answer, with
-the pytest plugin below.
+| Answer | What happens to the exception | Exit code |
+|---|---|---|
+| fine | It arrives as it was sent. | 0 |
+| depends on what it carries | It is fine with made-up arguments, but keeps an object that may not pickle, such as a request, a connection or a callback. | 0 |
+| changed | It arrives with a different message or without some of its data. | 0 |
+| crash | It breaks the pool. | 1 |
+| cannot be sent | The worker fails to pickle it, so a pickling error arrives instead. | 1 |
+| arrives as another class | An `except` for it in the parent does not catch it, because pickling turned it into its parent class, for example. | 1 |
+| not checked | The class could not be created. | 0, or 2 with `--strict` |
 
-The exit code is 1 if a class crashes, cannot be sent or arrives as another class, and 2 if the check
-could not finish. Classes that are "not checked" and modules that do not import do not change it; with
-`--strict` each of them gives 2, unless a class fails, which gives 1. To start using it in CI on
-a package that already has some, save them first and only new ones will count:
+For "depends on what it carries" the report names the attribute and what shows it: an annotation, how
+the class uses the argument, or what the package's own code passes to it or sets on it. An exception of
+the package that fails or keeps an object itself counts as such an object. A test that raises the
+exception for real gives the answer, with the pytest plugin below.
 
-    pickleproof mypackage --write-baseline pickleproof.txt
-    pickleproof mypackage --baseline pickleproof.txt
-
-To use `--strict`, put it on both commands: then the classes that are "not checked" today are saved too,
-and without it on the first one they fail the second. A new version of
-pickleproof may find more than the one before, so pin it in CI, for example `pickleproof==0.2.0`, and
-write the file again when you update it.
+The exit code is also 2 if the check could not finish. A module that does not import only counts with
+`--strict`, which then gives 2. If a class fails as well, it is 1.
 
 `--json FILE` writes everything it found. `classes` has one entry per class, with `cls`, `outcome`
 (`ok`, `depends`, `crash`, `unsendable`, `replaced`, `changed`, `not checked` or `not confirmed`), `error` and,
@@ -90,6 +83,49 @@ if it could be created, `how`. A class that fails also has `fix_on`. `carries` n
 keeps, and `unsure` the attributes for which nothing in the source shows the type; the printed
 report only counts them, and `--all` lists them. `failed_imports` has the modules that did not import and
 `left_out` those that were not tried, each with the reason.
+
+## In CI
+
+The package and everything it imports must be installed first. A workflow for GitHub Actions:
+
+```yaml
+name: pickleproof
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  exceptions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - run: pip install pickleproof==0.2.0
+      - run: pickleproof mypackage
+```
+
+`mypackage` is the name you import. Pin the version, because a new one may find more than the one before.
+
+If the package already has such classes, save them once, commit the file, and only new ones will fail
+the job:
+
+    pickleproof mypackage --write-baseline pickleproof.txt
+    pickleproof mypackage --baseline pickleproof.txt
+
+The file has one line for each class: its full name, the answer and the type of the error.
+
+    mypackage.errors.ApiError crash TypeError
+
+A failure is known only if all three are the same. So a class that you rename, move to another module
+or that starts to fail in another way counts as new, and a line that no longer fits anything is ignored.
+Delete a line when the class is fixed, or it stays allowed to break again. Write the file again when you
+update pickleproof. It can be written on Windows and used on Linux.
+
+With `--strict` the job also fails for classes that are "not checked" and for modules that do not
+import. Put it on both commands. With it on the first one, the classes that are "not checked" today are
+saved too. Modules that do not import cannot be saved: no file is written until they do.
 
 ## Checking the errors in your tests
 
