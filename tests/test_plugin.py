@@ -125,6 +125,32 @@ def test_a_check_does_not_change_the_test(run):
     result.stdout.fnmatch_lines(["lib.Noisy arrives changed: attribute connection"])
 
 
+def test_a_builtin_exception_is_not_kept(run):
+    """Its traceback would keep the objects of the test alive. Found with the suite of scrapy."""
+    result = run("""
+import gc, weakref
+
+class Thing:
+    pass
+
+def fail(thing):
+    1 / 0
+
+def test_a():
+    thing = Thing()
+    ref = weakref.ref(thing)
+    gc.disable()
+    try:
+        with pytest.raises(ZeroDivisionError):
+            fail(thing)
+        del thing
+        assert ref() is None
+    finally:
+        gc.enable()
+""")
+    result.assert_outcomes(passed=1)
+
+
 def test_xdist(run):
     pytest.importorskip("xdist")
     result = run(

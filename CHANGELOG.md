@@ -13,6 +13,8 @@
 - Arguments annotated as `OSError` get one, and those annotated as a subclass mostly do too.
 - `--strict` gives exit code 2 if a module does not import and no class fails.
 - `--baseline` with a file that does not exist is an error. `--write-baseline` says what it saved.
+- The pytest plugin no longer keeps builtin exceptions until the end of the test. This made a test of
+  scrapy fail that expects an object to be freed.
 
 ## 0.1.0
 
