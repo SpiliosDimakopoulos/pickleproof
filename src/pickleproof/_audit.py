@@ -29,6 +29,7 @@ from ._carries import (
     AnException,
     Reader,
     carried,
+    is_a,
     names_of,
     worst,
 )
@@ -149,7 +150,7 @@ def import_all(name: str, skip, say, deadline: float) -> set:
 
 
 def unusable(cls: type, failed: set) -> str:
-    """The module that failed to import and left the class behind, or an empty string."""
+    """The module or package that failed to import and left the class behind, or an empty string."""
     parts = cls.__module__.split(".")
     for end in range(1, len(parts) + 1):
         module = ".".join(parts[:end])
@@ -356,9 +357,9 @@ class _Calls(ast.NodeVisitor):
 
 def _member(owner, name: str):
     """What `owner.name` is, without running code of the package."""
-    if isinstance(owner, types.ModuleType):
+    if is_a(owner, types.ModuleType):
         return vars(owner).get(name, _UNKNOWN)
-    if isinstance(owner, type):
+    if is_a(owner, type):
         return next((vars(k)[name] for k in owner.__mro__ if name in vars(k)), _UNKNOWN)
     return _UNKNOWN
 
@@ -384,7 +385,7 @@ def _shape(how: str) -> tuple:
 def find_calls(name: str, classes: list, failed: set, limit: float = 20, most: int = 8) -> tuple:
     """How the package's own code calls each class with keywords, as `_build.called` takes it.
 
-    Returns {id of the class: calls} and the module where the time ran out, if it did. A class
+    Returns {id of the class: calls} and the first module that was not read to its end. A class
     has at most `most` calls, first those that pass other arguments and then those with other values.
     """
     ours = {id(cls): cls for _, cls in classes}
@@ -395,7 +396,7 @@ def find_calls(name: str, classes: list, failed: set, limit: float = 20, most: i
     modules = [
         (module, loaded)
         for module, loaded in sorted(sys.modules.items(), key=lambda item: item[0])
-        if isinstance(loaded, types.ModuleType) and (module + ".").startswith(name + ".")
+        if is_a(loaded, types.ModuleType) and (module + ".").startswith(name + ".")
     ]
     names = {cls.__name__ for _, cls in classes}
     names.update(k for _, m in modules for k, v in list(vars(m).items()) if id(v) in ours)
@@ -420,6 +421,9 @@ def find_calls(name: str, classes: list, failed: set, limit: float = 20, most: i
             except TimeoutError:
                 cut_at = cut_at or module
         except (OSError, ValueError, SyntaxError, RecursionError, MemoryError):
+            continue
+        except Exception:  # an object of the package that does not let itself be looked at
+            cut_at = cut_at or module
             continue
         for cls, how in calls.found:
             if id(cls) in ours and len(found.setdefault(id(cls), {})) < 200:
@@ -548,15 +552,21 @@ def main() -> None:
     from ._build import CALLS
     from ._fix import find_fix
 
+    say(event="imported")
     failing, healthy, checked, cache = [], [], [], {}
-    classes = package_classes(name)
-    calls, cut_at = find_calls(name, classes, failed)
+    try:
+        classes = package_classes(name)
+        calls, cut_at = find_calls(name, classes, failed)
+    except BaseException as err:
+        say(event="fatal", why=f"cannot read the package: {type(err).__name__}: {err}"[:300])
+        os._exit(0)
     CALLS.update(calls)
     if cut_at:
         say(event="calls cut", module=cut_at)
     for key, cls in classes:
         module = unusable(cls, failed)
-        if module:
+        # A module that loaded before its package failed is whole, and so are its classes.
+        if module and (cls.__module__ in failed or cls.__module__ not in sys.modules):
             why = f"{module} does not import"
             say(event="class", cls=key, outcome="not checked", error=why)
             continue
@@ -570,6 +580,8 @@ def main() -> None:
             continue
         say(event="check", cls=key)
         row = check_class(cls)
+        if module:
+            row["behind"] = module
         checked.append((cls, row))
         say(event="class", cls=key, module=cls.__module__, **row)
         if row["outcome"] in ("ok", DEPENDS):

@@ -32,6 +32,10 @@
 - Dict keys that compare by identity are no longer reported as a change.
 - More classes can be created: those that want bytes, a list of exceptions, or a number before `*args`.
 - The plugin prints one line when it found nothing, and says so when it saw no exception at all.
+- A package with an object that loads itself when it is looked at, such as the settings of Django, no
+  longer ends the check, and no module is blamed for it.
+- A class whose own module loaded before the package around it failed to import is checked. The report
+  names these packages, the libraries they miss, and the extra that installs them.
 
 ## 0.1.0
 

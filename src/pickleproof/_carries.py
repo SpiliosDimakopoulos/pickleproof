@@ -69,6 +69,11 @@ class AnException(str):
         return self
 
 
+def is_a(value, kinds) -> bool:
+    """`isinstance` without asking the value for `__class__`, which runs code of a lazy object."""
+    return issubclass(type(value), kinds)
+
+
 def worst(verdicts):
     """object before unknown before plain. Of the unknown ones an exception comes first."""
     seen = [v for v in verdicts if v]
@@ -171,9 +176,9 @@ def by_text(text: str, module=None) -> tuple:
 
 
 def by_value(value) -> tuple:
-    if isinstance(value, (_BY_VALUE, types.FunctionType, types.BuiltinFunctionType)):
+    if is_a(value, (*_BY_VALUE, types.FunctionType, types.BuiltinFunctionType)):
         return PLAIN, ""  # functions of a module are pickled by name
-    if isinstance(value, _CONTAINERS):
+    if is_a(value, _CONTAINERS):
         return PLAIN, ""
     return by_type(type(value))
 
@@ -244,9 +249,9 @@ class Reader:
         if ast.unparse(func) in ("sys.exc_info", "inspect.currentframe", "sys._getframe"):
             return OBJECT, "a traceback or frame"
         target = self.resolve(func)
-        if isinstance(target, type):
+        if is_a(target, type):
             return by_type(target)
-        if isinstance(target, types.FunctionType) and not inspect.iscoroutinefunction(target):
+        if is_a(target, types.FunctionType) and not inspect.iscoroutinefunction(target):
             wanted = target.__annotations__.get("return", typing.Any)
             home = sys.modules.get(target.__module__)
             return by_text(wanted, home) if isinstance(wanted, str) else by_type(wanted)
@@ -308,7 +313,7 @@ class Reader:
                 caught = ()
                 if any(inner is node for inner in ast.walk(value)):
                     caught = [self.resolve(n) for n in names_of(value.type)]
-                    caught = [c for c in caught if isinstance(c, type)]
+                    caught = [c for c in caught if is_a(c, type)]
                 verdicts.append((UNKNOWN, AnException(caught)))
             elif kind == "function":
                 verdicts.append((OBJECT, "a local function"))

@@ -3,3 +3,7 @@ class LeftBehind(Exception):
 
     def __init__(self, code, reason):
         super().__init__(reason)
+
+
+class Whole(Exception):
+    """Loaded like the other, and fine."""
