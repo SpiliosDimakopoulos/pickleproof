@@ -142,6 +142,8 @@ def _http(name: str, annotation: str):
 
 def _from_type(tp, name: str, keys):
     """A value for the annotation, or None if it does not help."""
+    if isinstance(tp, typing.TypeVar) and isinstance(tp.__bound__, type):
+        tp = tp.__bound__
     if tp is typing.Any:
         return None
     origin = typing.get_origin(tp)
@@ -209,6 +211,8 @@ def _guess(param: inspect.Parameter, hints: dict, plan: str, keys):
         return value
     if plan == "stand-ins":
         return StandIn(name)
+    if plan == "bytes":
+        return b"v" if name in ("content", "body", "data", "raw", "payload") else StandIn(name)
     if plan == "lists":
         return ["value", "value"]
     if plan == "ints":
@@ -244,7 +248,7 @@ def _guess(param: inspect.Parameter, hints: dict, plan: str, keys):
     return "value"
 
 
-_PLANS = ("plain", "stand-ins", "dicts", "lists", "ints", "errors", "types")
+_PLANS = ("plain", "stand-ins", "dicts", "lists", "ints", "errors", "types", "bytes", "bare")
 
 
 def _constructor(cls: type):
@@ -319,8 +323,12 @@ def _attempt(cls, func, params, hints, plan, optional, given=None):
             not args
             and any(p.kind is p.VAR_POSITIONAL for p in params)
             and not (takes_kwargs and keys)
+            and plan != "bare"  # an argument with a default would get this one
         ):
             args = list(_builtin_args(cls))
+        if takes_kwargs and given:
+            named = {p.name for p in params}
+            kwargs.update({k: v for k, v in given.items() if k not in named})
         try:
             exc = cls(*args, **kwargs)
             str(exc)

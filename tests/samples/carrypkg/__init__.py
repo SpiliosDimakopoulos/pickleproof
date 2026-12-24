@@ -101,7 +101,34 @@ class NoEvidence(Exception):  # nothing shows what it is; said in the JSON only
         self.thing = thing
 
 
+class LeftOut(Exception):  # annotated, but no call of the package passes it
+    def __init__(self, message: str, node: Node | None = None):
+        super().__init__(message)
+        self.node = node
+
+
+class PassedOn(LeftOut):  # one call cannot be read, so the annotation counts
+    pass
+
+
+class Loose(Exception):  # kept from **kwargs under another name than the parameter has
+    def __init__(self, *args, **kwargs):
+        self.op = kwargs.pop("op", None)
+        kwargs.pop("gone", None)
+        super().__init__(*args, **kwargs)
+
+
+def leave_out(options):
+    if options:
+        raise PassedOn("x", **options)
+    if options is None:
+        raise PassedOn("x")
+    raise LeftOut("x")
+
+
 def fail(names, node):
+    if names is node:
+        raise Loose("x", op=Node("a"), gone=Node("b"))
     if names:
         raise PlainCalls("no %s" % names, ", ".join(names))
     if node:

@@ -164,5 +164,25 @@ class Many(Exception):
         return bool(self.errors)
 
 
+class Rebuilt(Base):  # arrives as its parent, and `except Rebuilt` misses it
+    def __reduce__(self):
+        return Base, self.args
+
+
+class BytesOnly(Exception):
+    def __init__(self, response, content):
+        if not isinstance(content, bytes):
+            raise TypeError("content should be bytes")
+        self.reason = response.reason.strip()
+
+
+class NumberFirst(Exception):  # the first of *args is no value for `code`
+    def __init__(self, code: int = 500, *args):
+        self.code, self.args = code, args
+
+    def __str__(self):
+        return "HTTP %d" % self.code
+
+
 def fail():
     raise ByKeyword(code=7, detail="v")

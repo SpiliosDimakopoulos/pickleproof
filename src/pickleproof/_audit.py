@@ -19,7 +19,7 @@ import tokenize
 import types
 import warnings
 
-from ._carries import ARGS, OBJECT, PLAIN, SET, UNKNOWN, Reader, carried, names_of, worst
+from ._carries import ARGS, OBJECT, OPEN, PLAIN, SET, UNKNOWN, Reader, carried, names_of, worst
 
 # Tests, examples and vendored copies are not the package's own errors.
 _SKIP = re.compile(
@@ -277,21 +277,25 @@ class _Calls(ast.NodeVisitor):
                     found.append(self._resolve(node.value.func))
         return [cls for cls in found if id(cls) in self.ours]
 
+    def visit_Raise(self, node):
+        target = self._resolve(node.exc)
+        if id(target) in self.ours:  # `raise Error` without a call
+            ARGS.setdefault(id(target), []).append(([], {}))
+        self.generic_visit(node)
+
     def visit_Call(self, node):
         target = self._resolve(node.func)
-        if (
-            id(target) in self.ours
-            and all(k.arg for k in node.keywords)
-            and not any(isinstance(a, ast.Starred) for a in node.args)
-            and len(ARGS.setdefault(id(target), [])) < 200
-        ):
-            args = [self._judge(a) for a in node.args]
-            ARGS[id(target)].append((args, {k.arg: self._judge(k.value) for k in node.keywords}))
-        if (
-            node.keywords
-            and all(k.arg for k in node.keywords)
-            and not any(isinstance(a, ast.Starred) for a in node.args)
-        ):
+        written_out = all(k.arg for k in node.keywords) and not any(
+            isinstance(a, ast.Starred) for a in node.args
+        )
+        if id(target) in self.ours:
+            calls = ARGS.setdefault(id(target), [])
+            if not written_out:
+                OPEN.add(id(target))
+            elif len(calls) < 200:
+                args = [self._judge(a) for a in node.args]
+                calls.append((args, {k.arg: self._judge(k.value) for k in node.keywords}))
+        if node.keywords and written_out:
             args = [_literal(a) for a in node.args]
             args += [f"{k.arg}={_literal(k.value)}" for k in node.keywords]
             self.found.append((target, f"called ({', '.join(args)})"))
@@ -379,7 +383,7 @@ def find_calls(name: str, classes: list, failed: set, limit: float = 20, most: i
 def check_class(cls: type) -> dict:
     """The worst result over the ways the class can be built."""
     from ._build import Unbuilt, build, called
-    from ._check import CHANGED, CRASH, OK, UNSENDABLE, check
+    from ._check import CHANGED, CRASH, OK, REPLACED, UNSENDABLE, check
 
     rank = {OK: 0, CHANGED: 1}
     best = None
@@ -412,7 +416,7 @@ def check_class(cls: type) -> dict:
         try:
             exc = called(cls, "by keyword")
             other = check(exc) if exc is not None else result
-            by_keyword = other.outcome if other.outcome in (CRASH, UNSENDABLE) else ""
+            by_keyword = other.outcome if other.outcome in (CRASH, UNSENDABLE, REPLACED) else ""
         except KeyboardInterrupt:
             raise
         except BaseException:
@@ -482,7 +486,7 @@ def main() -> None:
         say(event="class", cls=key, module=cls.__module__, **row)
         if row["outcome"] in ("ok", DEPENDS):
             healthy.append(cls)
-        if row["outcome"] in ("crash", "unsendable", "changed"):
+        if row["outcome"] in ("crash", "unsendable", "replaced", "changed"):
             failing.append((key, cls, row))
     for key, cls, row in failing:
         if key in options["skip_fix"]:

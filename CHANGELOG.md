@@ -18,6 +18,13 @@
 - The pytest plugin keeps a copy of an exception without its traceback until the end of the test, and
   builtin exceptions not at all. Before, a test that expects an object to be freed could fail.
 - From Python 3.12 the plugin also sees exceptions that the tests catch with `except` or a helper.
+- New answer "arrives as another class": pickling turned the exception into another one, so an `except`
+  for it in the parent misses it. It is a failure, exit code 1; before, it was a "changed" warning.
+- `--strict` also gives exit code 2 for classes that could not be checked, unless the baseline has them.
+- "Depends on what it carries" leaves out an optional argument that the package's own calls never pass,
+  and names the attribute, not the parameter, of what arrives in `**kwargs`.
+- Dict keys that compare by identity are no longer reported as a change.
+- More classes can be created: those that want bytes, a list of exceptions, or a number before `*args`.
 - The plugin prints one line when it found nothing, and says so when it saw no exception at all.
 
 ## 0.1.0

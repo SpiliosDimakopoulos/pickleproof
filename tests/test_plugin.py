@@ -289,3 +289,21 @@ def test_failing_raises_still_fails(run):
     result.assert_outcomes(failed=2)
     result.stdout.fnmatch_lines(["test_suite.py:*: Failed"])
     assert "pytest_plugin.py" not in result.stdout.str()
+
+
+def test_an_exception_that_arrives_as_its_parent_fails_the_run(pytester):
+    pytester.makepyfile(
+        lib="""
+        class Base(Exception): pass
+        class Child(Base):
+            def __reduce__(self): return Base, self.args
+        """,
+        test_it="""
+        import pytest, lib
+        def test_a():
+            with pytest.raises(lib.Child): raise lib.Child("x")
+        """,
+    )
+    result = pytester.runpytest_subprocess("--pickleproof=fail")
+    assert result.ret == 1
+    result.stdout.fnmatch_lines(["lib.Child arrives as another class: Base*"])

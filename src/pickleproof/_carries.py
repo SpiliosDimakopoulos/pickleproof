@@ -13,6 +13,7 @@ import dataclasses
 import datetime
 import enum
 import inspect
+import os
 import pathlib
 import re
 import sys
@@ -24,6 +25,7 @@ from ._check import state
 
 PLAIN, OBJECT, UNKNOWN = "plain", "object", "unknown"
 ARGS: dict = {}  # id of a class -> calls: (positional, by keyword), each (verdict, why)
+OPEN: set = set()  # ids of classes that are also called with *args or **kwargs
 SET: dict = {}  # id of a class -> {attribute: (verdict, why)}, set on it from outside
 
 _BY_VALUE = (str, bytes, bytearray, int, float, complex, bool, type(None), range, slice, type)
@@ -31,6 +33,7 @@ _BY_VALUE += (enum.Enum, pathlib.PurePath, datetime.date, datetime.time, datetim
 _BY_VALUE += (datetime.tzinfo, re.Pattern)
 _CONTAINERS = (dict, list, tuple, set, frozenset, abc.Mapping, abc.Collection)
 _ABSTRACT = (abc.Iterable, abc.Collection, abc.Sequence, abc.Container, abc.Sized, abc.Hashable)
+_ABSTRACT += (os.PathLike,)
 # Reading one of these from a value does not show that it is an object of its own.
 _COMMON = set(dir(object)).union(
     *map(dir, (str, bytes, int, float, dict, list, tuple, set, type, len, OSError, pathlib.Path)),
@@ -49,7 +52,7 @@ _PLAIN_METHODS = {
 _PLAIN_WORDS = set(
     "str int float bool bytes complex None Optional Union List Dict Tuple Set Sequence Iterable"
     " Mapping Literal Type type list dict tuple set frozenset FrozenSet typing t Path PurePath"
-    " datetime date timedelta UUID Decimal MutableMapping Collection LiteralString Text".split()
+    " datetime date timedelta PathLike UUID Decimal MutableMapping Collection LiteralString Text".split()
 )
 
 
@@ -365,9 +368,10 @@ def _trace(cls, func, params, hints, param):
     return None
 
 
-def _passed(cls, params) -> dict:
-    """Name of an argument -> verdicts on what the package's own calls pass for it."""
+def _passed(cls, params) -> tuple:
+    """Verdicts on what the package's own calls pass: by argument, and by name for **kwargs."""
     found: dict = {}
+    loose: dict = {}
     signature = inspect.Signature(params)
     for args, kwargs in ARGS.get(id(cls), ()):
         try:
@@ -379,9 +383,11 @@ def _passed(cls, params) -> dict:
             if kind is inspect.Parameter.VAR_POSITIONAL:
                 value = worst(value)
             elif kind is inspect.Parameter.VAR_KEYWORD:
-                value = worst(value.values())
+                for key, verdict in value.items():
+                    loose.setdefault(key, []).append(verdict)
+                continue
             found.setdefault(name, []).append(value)
-    return found
+    return found, loose
 
 
 def _argument(param, hints, func, passed, read) -> tuple:
@@ -422,6 +428,12 @@ def carried(cls: type) -> dict:
         if verdict[0] != PLAIN:
             found[name] = worst([verdict, found.get(name)])
 
+    def keep(argument, kept, verdict):
+        if kept:
+            own = [name for name in kept if name != "args"]
+            for name in own or [f"args ({argument})"]:
+                add(name, verdict)
+
     func, params = _constructor(cls)
     if params is None:
         params = []
@@ -431,21 +443,34 @@ def carried(cls: type) -> dict:
                 if verdict[0] == OBJECT:
                     add("args", verdict)
     hints = _hints(func) if func is not None else {}
-    passed = _passed(cls, params) if func is not None else {}
+    passed, loose = _passed(cls, params) if func is not None else ({}, {})
+    calls = len(ARGS.get(id(cls), ())) if id(cls) not in OPEN else 0
     for param in params:
-        if param.kind in (param.VAR_POSITIONAL, param.VAR_KEYWORD):
+        if param.kind is param.VAR_KEYWORD:
+            for name, verdicts in loose.items():
+                if worst(verdicts)[0] == OBJECT:
+                    given = inspect.Parameter(name, param.KEYWORD_ONLY)
+                    traced = _trace(cls, func, params, hints, given)
+                    keep(name, traced[0] if traced else (), worst(verdicts))
+            continue
+        if param.kind is param.VAR_POSITIONAL:
             verdict = worst(passed.get(param.name, ()))
             if verdict[0] == OBJECT:
-                add("args" if param.kind is param.VAR_POSITIONAL else param.name, verdict)
+                add("args", verdict)
             continue
         traced = _trace(cls, func, params, hints, param)
         if traced is None or not traced[0]:
             continue
         kept, read = traced
         verdict = _argument(param, hints, func, passed.get(param.name), read)
-        own = [name for name in kept if name != "args"]
-        for name in own or [f"args ({param.name})"]:
-            add(name, verdict)
+        if (
+            verdict[0] == OBJECT
+            and calls
+            and param.name not in passed
+            and param.default is not param.empty
+        ):
+            verdict = UNKNOWN, f"{verdict[1]}, but the package's own calls leave it out"
+        keep(param.name, kept, verdict)
     for klass in cls.__mro__:
         for name, verdict in SET.get(id(klass), {}).items():
             add(name, verdict)

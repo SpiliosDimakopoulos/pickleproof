@@ -14,6 +14,7 @@ from multiprocessing.reduction import ForkingPickler
 OK = "ok"
 CRASH = "crash"  # the pool breaks: loading fails in the parent, or the worker dies
 UNSENDABLE = "unsendable"  # dumping fails in the worker: a pickling error arrives instead
+REPLACED = "replaced"  # an exception of another class arrives, so an `except` for it misses
 CHANGED = "changed"  # it arrives, but with another message or without some data
 
 _DESCRIPTORS = (types.MemberDescriptorType, types.GetSetDescriptorType)
@@ -123,9 +124,12 @@ def _same(a, b, depth: int = 0) -> bool:
             if len(a) != len(b):
                 return False
             try:
-                return all(k in b and _same(v, b[k], depth + 1) for k, v in a.items())
+                if all(k in b for k in a):
+                    return all(_same(v, b[k], depth + 1) for k, v in a.items())
             except Exception:
                 return True
+            # A key that compares by identity is a new object there; the order stays.
+            return all(_same(x, y, depth + 1) for x, y in zip(a.items(), b.items()))
     return True
 
 
@@ -186,4 +190,7 @@ def check(exc: BaseException) -> Result:
                 raise
             except BaseException as err:  # the worker or the parent stops on it
                 return Result(name, CRASH, type(err).__name__, f"bool() of it fails: {_text(err)}")
+        if not isinstance(got, type(exc)):
+            why = "arrives instead, and an `except` for the class does not catch it"
+            return Result(name, REPLACED, type(got).__name__, why)
     return Result(name, CHANGED if changes else OK, changes=changes)

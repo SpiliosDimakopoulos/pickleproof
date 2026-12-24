@@ -3,7 +3,7 @@ import pytest
 
 from pickleproof import check
 from pickleproof._build import build
-from pickleproof._check import _SETS_TRACEBACK, CHANGED, CRASH, OK, UNSENDABLE
+from pickleproof._check import _SETS_TRACEBACK, CHANGED, CRASH, OK, REPLACED, UNSENDABLE
 
 SECRET = "sk-very-secret"
 
@@ -21,6 +21,7 @@ SECRET = "sk-very-secret"
     (badpkg.LosesOptional("v", hint="h"), CHANGED, "attribute hint"),
     (badpkg.Slotted("v", 7), CHANGED, "attribute code"),
     (badpkg.OsCrash("p", reason="r"), CRASH, "TypeError"),
+    (badpkg.Rebuilt("v"), REPLACED, "Base"),
 ])  # fmt: skip
 def test_outcomes(exc, outcome, detail):
     result = check(exc)
@@ -59,6 +60,14 @@ def test_lost_args_and_a_wrong_type():
     assert "attribute args" in check(exc).changes
     # The executor sets __cause__ on whatever arrives, and a string refuses it.
     assert check(Reduced("code", to=(str, ("oops",)))).outcome == CRASH
+
+
+class Key:  # compares by identity
+    pass
+
+
+def test_a_key_that_compares_by_identity_is_no_change():
+    assert check(badpkg.Fine({Key(): ["a"], "b": 1})).ok
 
 
 def test_cause_and_traceback_are_not_data():
