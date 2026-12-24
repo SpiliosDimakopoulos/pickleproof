@@ -33,7 +33,7 @@ This is groq 1.7.0, shortened:
 
 ```
 $ pickleproof groq
-groq: 16 exception classes. 2 fine, 14 crash, 0 cannot be sent, 0 changed, 0 not checked.
+groq: 16 exception classes. 2 fine, 0 depend on what they carry, 14 crash, 0 cannot be sent, 0 changed, 0 not checked.
 94 modules imported from .venv/lib/python3.12/site-packages/groq, 0 failed. 11.2 s.
 
 Crash: ProcessPoolExecutor breaks and multiprocessing.Pool may hang
@@ -62,6 +62,12 @@ fails to pickle the exception, so a pickling error arrives instead. "Changed" me
 with a different message or without some of its data; this is only a warning. Classes it could not
 create are listed as "not checked".
 
+"Depends on what it carries" is a warning too. The class is fine with made-up arguments, but it keeps
+an object that may not pickle, such as a request, a connection or a callback. The line names the
+attribute and what shows it: an annotation, how the class uses the argument, or what the package's
+own code passes to it or sets on it. A test that raises the exception for real gives the answer, with
+the pytest plugin below.
+
 The exit code is 1 if a class crashes or cannot be sent, and 2 if the check could not finish.
 Classes that are "not checked" and modules that do not import do not change it; with `--strict` a
 module that does not import gives 2, unless a class fails, which gives 1. To start using it in CI on
@@ -71,8 +77,9 @@ a package that already has some, save them first and only new ones will count:
     pickleproof mypackage --baseline pickleproof.txt
 
 `--json FILE` writes everything it found. `classes` has one entry per class, with `cls`, `outcome`
-(`ok`, `crash`, `unsendable`, `changed`, `not checked` or `not confirmed`), `error` and, if it could
-be created, `how`. A class that fails also has `fix_on`. `failed_imports` has the modules that did
+(`ok`, `depends`, `crash`, `unsendable`, `changed`, `not checked` or `not confirmed`), `error` and, if it could
+be created, `how`. A class that fails also has `fix_on`. `carries` names what the class keeps, and `unsure` the attributes
+for which nothing in the source shows the type; those are not in the printed list. `failed_imports` has the modules that did
 not import, with the reason.
 
 ## Checking the errors in your tests
@@ -82,10 +89,15 @@ pickleproof is also a pytest plugin. It is off until you ask for it:
     pytest --pickleproof=report
 
 It then checks the exceptions your tests catch with `pytest.raises` or `assertRaises` and lists the
-bad ones after the run. The check comes after each test and runs the constructor of the exception
-once more, which a fixture that counts such calls would notice. Until then the plugin keeps the
-exception, and with it what its traceback refers to: a test that expects an object to be freed right
-after such an exception can fail. Builtin exceptions are not checked and not kept. To make the run fail:
+bad ones after the run. From Python 3.12 it also sees those that a file of the tests catches in
+another way, such as `except` or a helper of your own; on older versions it does not. If it saw none
+at all, it says so.
+
+The check comes after each test and runs the constructor of the exception once more, which a fixture
+that counts such calls would notice. Until then the plugin keeps a copy of the exception without its
+traceback, so that the objects of the test are not kept alive. Those on the exception itself are, and
+so is everything for the few it cannot copy, such as an `ExceptionGroup`. Builtin exceptions are not
+checked and not kept. To make the run fail:
 
 ```ini
 [pytest]
@@ -110,9 +122,9 @@ examples, benchmarks and vendored code, and folders without an `__init__.py` tha
 import. It does not see classes created at run time or in modules that fail to import. Those modules
 are listed but do not change the exit code.
 
-"Fine" from the command means fine in the ways it tried, with made-up arguments. It mostly misses a
-fault that comes from what a real exception holds, such as a connection, a request or a local
-function. Use the pytest plugin for that, on tests that raise the exception for real.
+"Fine" from the command means fine in the ways it tried, with made-up arguments, and that nothing in
+the source shows an object that may not pickle. It can still miss one, for example if the argument has
+no annotation and the call passes a variable. The pytest plugin looks at real exceptions.
 
 It reads calls such as `ApiError(message, response=r)` from the package's code, but only where the
 class is certain. It does not follow variables, `cls(...)` or `**options`, and it skips files over 2

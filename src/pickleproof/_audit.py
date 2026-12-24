@@ -119,6 +119,7 @@ _SCOPES = (
     ast.GeneratorExp,
 )
 _UNKNOWN = object()
+DEPENDS = "depends"  # fine with made-up arguments, but it keeps an object that may not pickle
 
 
 class _Calls(ast.NodeVisitor):
@@ -416,15 +417,16 @@ def check_class(cls: type) -> dict:
             raise
         except BaseException:
             pass
+    kept = {k: why or "unknown" for k, (what, why) in carries.items() if what == OBJECT}
     return {
-        "outcome": result.outcome,
+        "outcome": DEPENDS if kept and result.ok else result.outcome,
         "how": how,
         "error_type": result.error_type,
         "error": result.error[:300],
         "changes": result.changes,
         "key": result.key,
         "by_keyword": by_keyword,
-        "carries": {k: why or "unknown" for k, (what, why) in carries.items() if what == OBJECT},
+        "carries": kept,
         "unsure": {k: why or "unknown" for k, (what, why) in carries.items() if what != OBJECT},
     }
 
@@ -478,7 +480,7 @@ def main() -> None:
         say(event="check", cls=key)
         row = check_class(cls)
         say(event="class", cls=key, module=cls.__module__, **row)
-        if row["outcome"] == "ok":
+        if row["outcome"] in ("ok", DEPENDS):
             healthy.append(cls)
         if row["outcome"] in ("crash", "unsendable", "changed"):
             failing.append((key, cls, row))

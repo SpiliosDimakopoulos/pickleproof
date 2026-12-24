@@ -115,7 +115,8 @@ def report(result: dict, known: set, show_all: bool) -> list:
     failed = [f"{module}: {why}" for module, why in result["failed_imports"].items()]
     print(
         f"{result['package']}: {_count(len(result['classes']), 'exception class', 'es')}. "
-        f"{len(rows['ok'])} fine, {len(rows['crash'])} crash, "
+        f"{len(rows['ok'])} fine, {len(rows['depends'])} depend on what they carry, "
+        f"{len(rows['crash'])} crash, "
         f"{len(rows['unsendable'])} cannot be sent, {len(rows['changed'])} changed, "
         f"{len(rows['not checked'])} not checked."
     )
@@ -137,6 +138,16 @@ def report(result: dict, known: set, show_all: bool) -> list:
     for outcome in FAULTS:
         _print_findings(outcome, [row for row in new if row["outcome"] == outcome], None)
     _print_findings("changed", rows["changed"], None if show_all else 10)
+    _print_list(
+        "Depends on what it carries (warning): fine with made-up arguments, but it keeps an object "
+        "that may not pickle",
+        [
+            f"{row['cls']}: " + "; ".join(f"{k} ({why})" for k, why in row["carries"].items())
+            for row in result["classes"]
+            if row.get("carries")
+        ],
+        None if show_all else 10,
+    )
     _print_fixes(new, "new " if len(new) < len(faults) else "")
     _print_list(
         "Not confirmed, a real pool delivered these:",

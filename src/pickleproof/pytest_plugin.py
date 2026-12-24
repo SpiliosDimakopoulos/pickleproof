@@ -1,5 +1,7 @@
 """Checks the exceptions that a test suite catches with `pytest.raises` or `assertRaises`.
 
+From Python 3.12 also those that a file of the tests catches in another way, such as `except`.
+
 Off by default. `--pickleproof=report`, or `pickleproof = report` in the ini file, lists the findings
 after the run; with `fail` an exception of the project that breaks a pool or cannot be sent also
 fails it.
@@ -15,11 +17,13 @@ import os
 import re
 import sys
 import unittest.case
+import weakref
 from collections import Counter
 
 import pytest
 
 from ._check import CHANGED, CRASH, OK, UNSENDABLE, check, class_name
+from ._light import light
 from .cli import read_baseline, write_baseline
 
 _PER_CLASS = 20  # instances to check, as they may hold different data
@@ -28,6 +32,10 @@ _PYTHON_SAYS = re.compile(
     r"[\w.<>]+\(\) (missing \d+ required [\w -]+: [\w', ]+|takes [\w ]+ but \d+ [\w ]+"
     r"|got an unexpected keyword argument '\w+')"
     r"|cannot pickle '[\w.]+' object"
+)
+_ZERO = (
+    "It sees exceptions of the project and its dependencies that tests catch with pytest.raises or"
+    " assertRaises" + (", or in a file of the tests." if hasattr(sys, "monitoring") else ".")
 )
 _MOCK = re.compile(r"unittest\.mock\.|'(NonCallable)?(Magic|Async)?Mock' object|test\S*<locals>")
 _TEST_FILE = re.compile(
@@ -70,6 +78,8 @@ class Watcher:
         self.names = _own_names(self.root)
         self.seen = Counter()
         self.caught: list = []  # by the running test
+        self.last: list = []  # weak references to the latest of them
+        self.files: dict = {}  # file name -> whether it belongs to the tests
         self.found: dict = {}  # on the controller: key -> finding
         self.checked: set = set()
         self.undo: list = []
@@ -89,6 +99,43 @@ class Watcher:
         self._wrap_exit(unittest.case._AssertRaisesContext)
         if "_pytest.raises" not in sys.modules:
             self._wrap_old_raises()
+        self._watch_handlers()
+
+    def _watch_handlers(self):
+        """See what the tests and their helpers catch without `pytest.raises`. Needs Python 3.12."""
+        monitoring = getattr(sys, "monitoring", None)
+        for tool in (3, 4) if monitoring else ():  # the numbers without a fixed use
+            try:
+                monitoring.use_tool_id(tool, "pickleproof")
+            except ValueError:
+                continue
+            event = monitoring.events.EXCEPTION_HANDLED
+            monitoring.register_callback(tool, event, self._handled)
+            monitoring.set_events(tool, event)
+            self.undo.append(lambda: monitoring.free_tool_id(tool))
+            self.undo.append(lambda: monitoring.register_callback(tool, event, None))
+            self.undo.append(lambda: monitoring.set_events(tool, 0))
+            return
+
+    def _handled(self, code, offset, exc):
+        name = code.co_filename
+        ours = self.files.get(name)
+        if ours is None:
+            ours = self.files[name] = self._of_the_tests(name)
+        if ours:
+            self.note(exc)
+
+    def _of_the_tests(self, path: str) -> bool:
+        try:
+            if not _same_drive(path, self.root):
+                return False
+            inside = os.path.relpath(os.path.realpath(path), self.root)
+        except (OSError, ValueError):
+            return False
+        before, installed, after = inside.replace("\\", "/").rpartition("site-packages/")
+        if installed:
+            return after.partition("/")[0] in self.names and bool(_TEST_FILE.search(after))
+        return not inside.startswith("..") and bool(_TEST_FILE.search(inside))
 
     def _wrap_exit(self, cls):
         original = cls.__exit__
@@ -124,15 +171,24 @@ class Watcher:
     def note(self, exc: BaseException) -> None:
         """Keep an exception for later: a check in the middle of the test could change its result.
 
-        So could keeping it, as its traceback holds the objects of the test. The ones that are
-        never checked are not kept.
+        So could keeping it, as its traceback holds the objects of the test. So a copy without the
+        traceback is kept. The ones that are never checked are not kept.
         """
         if _not_ours(type(exc)):
             return
+        for ref, index in self.last:
+            if ref() is exc:  # seen on its way through another handler
+                if index < len(self.caught):
+                    self.caught[index] = _to_keep(exc)
+                return
         name = class_name(type(exc))
         if self.seen[name] < _PER_CLASS:
             self.seen[name] += 1
-            self.caught.append(exc)
+            try:
+                self.last = [*self.last[-4:], (weakref.ref(exc), len(self.caught))]
+            except TypeError:  # its class has slots only
+                pass
+            self.caught.append(_to_keep(exc))
 
     def _finding(self, exc: BaseException):
         owner = self._owner(type(exc))
@@ -172,7 +228,7 @@ class Watcher:
     @pytest.hookimpl(hookwrapper=True)
     def pytest_runtest_makereport(self):
         outcome = yield
-        caught, self.caught = self.caught, []
+        caught, self.caught, self.last = self.caught, [], []
         findings = []
         with _quiet():
             for exc in caught:
@@ -221,8 +277,6 @@ class Watcher:
             session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
     def pytest_terminal_summary(self, terminalreporter):
-        if not self.found:
-            return
         faults = self._faults()
         changed = [
             f for f in self.found.values() if f["outcome"] == CHANGED and f["owner"] == "project"
@@ -234,9 +288,13 @@ class Watcher:
                 if f["owner"] == "dependency" and f["outcome"] == CRASH
             }
         )
-        if not (faults or changed or others):
-            return
         write = terminalreporter.write_line
+        if not self.checked:
+            write(f"pickleproof: 0 exceptions checked. {_ZERO}")
+            return
+        if not (faults or changed or others):
+            write(f"pickleproof: {len(self.checked)} exception classes checked, nothing to report.")
+            return
         terminalreporter.section("pickleproof")
         for finding in sorted(faults, key=lambda f: f["key"]):
             what = (
@@ -254,6 +312,11 @@ class Watcher:
         packages = sorted({f["cls"].partition(".")[0] for f in faults})
         if packages:
             write(f"For a proof and a fix: pickleproof {packages[0]}")
+
+
+def _to_keep(exc):
+    copy = light(exc)
+    return exc if copy is None else copy
 
 
 def _not_ours(cls) -> bool:

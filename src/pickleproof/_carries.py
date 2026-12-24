@@ -302,9 +302,7 @@ class Reader:
             isinstance(d, ast.Name) and d.id in ("staticmethod", "classmethod")
             for d in self.function.decorator_list
         )
-        return bool(
-            self.classes and first and first[0] is arg and arg.arg == "self" and not static
-        )
+        return bool(self.classes and first and first[0] is arg and arg.arg == "self" and not static)
 
     def _attribute(self, node):
         """`self.name` by the annotations in the class that surrounds it."""
@@ -459,4 +457,3 @@ def names_of(node) -> list:
     if node is None:
         return []
     return list(node.elts) if isinstance(node, ast.Tuple) else [node]
-

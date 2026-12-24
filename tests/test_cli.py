@@ -18,7 +18,7 @@ def rows():
 def test_every_class_is_accounted_for(rows):
     assert {name: row["outcome"] for name, row in rows.items()} == {
         "Base": "ok", "Fine": "ok", "FineWithArgs": "ok", "Deep": "ok",
-        "Crash": "crash", "CrashChild": "crash", "NeedsNode": "ok", "Format": "crash",
+        "Crash": "crash", "CrashChild": "crash", "NeedsNode": "depends", "Format": "crash",
         "FromNew": "ok", "OsCrash": "crash", "HoldsLock": "unsendable",
         "Prefix": "changed", "LosesOptional": "changed", "Slotted": "changed",
         "DropsConnection": "changed",
@@ -158,3 +158,26 @@ def test_an_incomplete_check_writes_no_baseline(tmp_path):
     with pytest.raises(SystemExit) as stop:
         main(["badpkg", "--baseline", str(baseline)])
     assert stop.value.code == 2
+
+
+def test_what_an_exception_carries(capsys):
+    result = _run.audit("carrypkg")
+    assert result["error"] is None and not result["failed_imports"]
+    rows = {row["cls"].rpartition(".")[2]: row for row in result["classes"]}
+    assert {name: row["carries"] for name, row in rows.items() if row["carries"]} == {
+        "Annotated": {"node": "of type Node"},
+        "OnlyForTyping": {"request": "of type Request"},
+        "Used": {"args (response)": "an object, its .status_code is used"},
+        "FromSelf": {"args (owner)": "the Node itself"},
+        "WithCallback": {"retry": "a function"},
+        "SetOutside": {"connection": "the Node itself, set in carrypkg"},
+        "SetLater": {"node": "the Node itself, set in carrypkg"},
+        "NoInit": {"args": "of type Node"},
+    }
+    assert {name for name, row in rows.items() if row["unsure"]} == {"NoEvidence"}
+    for row in rows.values():
+        assert row["outcome"] == ("depends" if row["carries"] else "ok"), row
+    assert main(["carrypkg", "--no-proof"]) == 0  # a warning, never a failure
+    out = capsys.readouterr().out
+    assert "4 fine, 8 depend on what they carry" in out
+    assert "carrypkg.Annotated: node (of type Node)" in out
