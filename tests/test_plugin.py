@@ -278,7 +278,7 @@ def _link(link, real):
 def test_a_root_behind_a_link(pytester, monkeypatch):
     real = pytester.mkdir("real")
     (real / "lib.py").write_text(LIB)
-    (real / "test_suite.py").write_text(SUITE + FORMS["with"] + HANDLERS["suppress"])
+    (real / "test_suite.py").write_text(SUITE + FORMS["with"])
     link = _link(pytester.path / "link", real)
     for folder in (link, real):
         monkeypatch.chdir(folder)
