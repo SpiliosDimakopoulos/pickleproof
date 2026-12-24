@@ -105,9 +105,14 @@ def _text(exc: BaseException) -> str:
     return re.sub(r"0x[0-9a-fA-F]+", "0x", text)
 
 
+def _made_twice(a: type, b: type) -> bool:
+    """Whether a function made both, as Django's `lazy` makes a new class at each call."""
+    return "<locals>" in a.__qualname__ and class_name(a) == class_name(b)
+
+
 def _same(a, b, depth: int = 0) -> bool:
     """Compare plain values and containers; other objects count as equal if the type matches."""
-    if type(a) is not type(b):
+    if type(a) is not type(b) and not _made_twice(type(a), type(b)):
         return False
     if isinstance(a, (str, bytes, int, bool, type(None))):
         return a == b

@@ -87,7 +87,7 @@ def audit(name: str, timeout: float = 240, silence: float = 60) -> dict:
     skip_fix: list = []
     while True:
         rows, failed, modules, last, done, cut, fatal = {}, {}, 0, None, False, None, None
-        path, fixing, calls_cut = None, False, None
+        path, fixing, calls_cut, left_out = None, False, None, {}
         left = max(5.0, deadline - time.monotonic())
         options = {"name": name, "skip": skip, "skip_fix": skip_fix}
         options["import_budget"] = left * 0.6
@@ -109,6 +109,12 @@ def audit(name: str, timeout: float = 240, silence: float = 60) -> dict:
                 rows[event["cls"]] = event
             elif kind == "fix":
                 rows[event.pop("cls")].update(event)
+            elif kind == "inside":
+                rows[event.pop("cls")].update(event)
+            elif kind == "left out":
+                left_out[event["module"]] = event.get(
+                    "why", "a test, an example or a vendored copy"
+                )
             elif kind == "cut":
                 cut = event["module"]
             elif kind == "calls cut":
@@ -140,6 +146,7 @@ def audit(name: str, timeout: float = 240, silence: float = 60) -> dict:
         "path": path,
         "modules": modules,
         "failed_imports": failed,
+        "left_out": left_out,
         "import_cut_at": cut,
         "calls_cut_at": calls_cut,
         "error": fatal,

@@ -1,0 +1,2 @@
+class FarAside(Exception):
+    pass

@@ -28,9 +28,15 @@ def test_every_class_is_accounted_for(rows):
         "Refuses": "not checked", "Nested": "crash",
         "Immutable": "crash" if _SETS_TRACEBACK else "ok", "Frozen": "crash" if _SETS_TRACEBACK else "ok",
         "Shop": "ok", "ShopCrash": "crash", "ShopFine": "ok",
-        "Loose": "ok", "LeftBehind": "not checked", "Many": "changed" if _TESTS_TRUTH else "ok",
+        "Loose": "ok", "Aside": "crash", "FarAside": "ok", "LeftBehind": "not checked", "Many": "changed" if _TESTS_TRUTH else "ok",
         "ByKeyword": "crash", "ByKeywordUnused": "ok",
     }  # fmt: skip
+
+
+def test_what_was_left_out_is_said():
+    left_out = _run.audit("badpkg")["left_out"]
+    assert set(left_out) == {"badpkg.examples", "badpkg.no-name"}
+    assert "no `import`" in left_out["badpkg.no-name"]
 
 
 def test_fix_is_offered_only_where_it_works(rows):
@@ -133,7 +139,7 @@ def test_command_and_baseline(tmp_path, capsys):
         and "badpkg.broken" in out
         and "def __reduce__" in out
     )
-    assert len(json.loads(data.read_text())["classes"]) == 30
+    assert len(json.loads(data.read_text())["classes"]) == 32
     with pytest.raises(SystemExit) as stop:
         main(["badpkg", "--no-proof", "--baseline", str(baseline)])
     assert stop.value.code == 2 and "no baseline at" in capsys.readouterr().err
@@ -141,6 +147,7 @@ def test_command_and_baseline(tmp_path, capsys):
     assert "known failures to" in capsys.readouterr().out
     assert main(["badpkg", "--no-proof", "--baseline", str(baseline)]) == 0
     assert main(["badpkg", "--no-proof", "--strict", "--baseline", str(baseline)]) == 2
+    assert b"\r" not in baseline.read_bytes()
     kept = [line for line in baseline.read_text().splitlines() if "OsCrash" not in line]
     baseline.write_text("\n".join(kept))
     capsys.readouterr()
@@ -192,13 +199,24 @@ def test_what_an_exception_carries(capsys):
         "NoInit": {"args": "of type Node"},
         "PassedOn": {"node": "of type Node"},
         "Loose": {"op": "of type Node"},
+        "Cancelled": {"args": "Annotated, an exception that itself keeps an object"},
+        "Caught": {"inner": "Annotated, an exception that itself keeps an object"},
+        "Twice": {"inner": "Cancelled, an exception that itself keeps an object"},
+        "NodeError": {"args (node)": "of type Node"},
+        "ByName": {"inner": "NodeError, an exception that itself keeps an object"},
+        "SetInHandler": {
+            "first": "Annotated, an exception that itself keeps an object, set in carrypkg"
+        },
     }
-    assert {name for name, row in rows.items() if row["unsure"]} == {"NoEvidence", "LeftOut"}
+    assert {name for name, row in rows.items() if row["unsure"]} == {
+        "NoEvidence", "LeftOut", "HoldsFine",
+    }  # fmt: skip
     for row in rows.values():
         assert row["outcome"] == ("depends" if row["carries"] else "ok"), row
     assert main(["carrypkg", "--no-proof"]) == 0  # a warning, never a failure
     out = capsys.readouterr().out
-    assert "5 fine, 10 depend on what they carry" in out
+    assert "6 fine, 16 depend on what they carry" in out
+    assert "Of the fine ones, 3 keep something" in out
     assert "carrypkg.Annotated: node (of type Node)" in out
 
 

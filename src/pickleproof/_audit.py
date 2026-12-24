@@ -19,7 +19,19 @@ import tokenize
 import types
 import warnings
 
-from ._carries import ARGS, OBJECT, OPEN, PLAIN, SET, UNKNOWN, Reader, carried, names_of, worst
+from ._carries import (
+    ARGS,
+    OBJECT,
+    OPEN,
+    PLAIN,
+    SET,
+    UNKNOWN,
+    AnException,
+    Reader,
+    carried,
+    names_of,
+    worst,
+)
 
 # Tests, examples and vendored copies are not the package's own errors.
 _SKIP = re.compile(
@@ -47,13 +59,33 @@ def package_classes(name: str) -> list:
     return sorted(found.items())
 
 
+def _folders(path) -> list:
+    """(name, folder) of the subfolders without __init__.py that hold modules at some depth."""
+    found = []
+    for base in path or []:
+        try:
+            inside = sorted(e.path for e in os.scandir(base) if e.is_dir())
+        except OSError:
+            continue
+        for folder in inside:
+            name = os.path.basename(folder)
+            if name == "__pycache__" or name.startswith("."):
+                continue
+            if any(f.partition(".")[0] == "__init__" for f in os.listdir(folder)):
+                continue
+            if any(next(pkgutil.iter_modules([at]), None) for at, _, _ in os.walk(folder)):
+                found.append((name, folder))
+    return found
+
+
 def import_all(name: str, skip, say, deadline: float) -> set:
     """Import the modules of the package and return those that failed."""
     root = importlib.import_module(name)
     queue = [(name, getattr(root, "__path__", None))]
     listed, failed = {name}, set()
+    loose, seen = [], set()  # folders without __init__.py come after the rest of the package
     while True:
-        if not queue:  # folders without __init__.py, but only those that the package itself uses
+        if not queue:
             for module, loaded in sorted(sys.modules.items(), key=lambda item: item[0]):
                 if (
                     module.startswith(name + ".")
@@ -64,16 +96,34 @@ def import_all(name: str, skip, say, deadline: float) -> set:
                 ):
                     queue.append((module, list(loaded.__path__)))
                     listed.add(module)
+            while loose and not queue:
+                module, folder = loose.pop(0)
+                if module not in listed:
+                    listed.add(module)
+                    queue.append((module, [folder]))
             if not queue:
                 return failed
         parent, path = queue.pop(0)
         try:
             children = sorted(pkgutil.iter_modules(path or []), key=lambda m: m.name)
+            folders = _folders(path)
         except Exception:
             continue
+        for folder_name, folder in folders:
+            module, real = f"{parent}.{folder_name}", os.path.realpath(folder)
+            if real in seen:
+                continue
+            seen.add(real)
+            if _SKIP.search(module[len(name) :]):
+                say(event="left out", module=module)
+            elif not folder_name.isidentifier():
+                say(event="left out", module=module, why="no `import` can name this folder")
+            else:
+                loose.append((module, folder))
         for info in children:
             module = f"{parent}.{info.name}"
             if _SKIP.search(module[len(name) :]):
+                say(event="left out", module=module)
                 continue
             if module in listed:
                 continue
@@ -253,6 +303,8 @@ class _Calls(ast.NodeVisitor):
                     found = self._judge(node.value)
                     if found[0] != PLAIN:
                         why = f"{found[1] or 'unknown'}, set in {self.module.__name__}"
+                        if isinstance(found[1], AnException):
+                            why = AnException(found[1].classes, why)
                         SET[id(cls)][target.attr] = worst([was, (found[0], why)])
         self.generic_visit(node)
 
@@ -435,6 +487,41 @@ def check_class(cls: type) -> dict:
     }
 
 
+def exceptions_inside(rows: list) -> dict:
+    """What a class keeps if that is another exception of the package which itself cannot travel.
+
+    `rows` has (class, row) and is updated; returns the rows that changed, by name of the class.
+    """
+    bad, changed = {}, {}
+    named: dict = {}
+    for cls, _ in rows:
+        named.setdefault(cls.__name__, []).append(cls)
+    while True:
+        before = len(bad)
+        for cls, row in rows:
+            if row["outcome"] == "crash":
+                bad[id(cls)] = "breaks the pool"
+            elif row["outcome"] == "unsendable":
+                bad[id(cls)] = "cannot be sent"
+            elif row.get("carries"):
+                bad[id(cls)] = "keeps an object"
+        if len(bad) == before:
+            return changed
+        for cls, row in rows:
+            for attribute, why in list((row.get("unsure") or {}).items()):
+                for held in getattr(why, "classes", ()):
+                    # An annotation that cannot be evaluated gives only the name.
+                    meant = named.get(held, []) if isinstance(held, str) else [held]
+                    if meant and all(id(one) in bad for one in meant):
+                        text = f"{meant[0].__name__}, an exception that itself {bad[id(meant[0])]}"
+                        row["carries"][attribute] = text + why.where
+                        del row["unsure"][attribute]
+                        if row["outcome"] == "ok":
+                            row["outcome"] = DEPENDS
+                        changed[f"{cls.__module__}.{cls.__qualname__}"] = row
+                        break
+
+
 def main() -> None:
     options = json.loads(sys.argv[1])
     out = os.fdopen(os.dup(1), "w", encoding="utf-8")
@@ -461,7 +548,7 @@ def main() -> None:
     from ._build import CALLS
     from ._fix import find_fix
 
-    failing, healthy, cache = [], [], {}
+    failing, healthy, checked, cache = [], [], [], {}
     classes = package_classes(name)
     calls, cut_at = find_calls(name, classes, failed)
     CALLS.update(calls)
@@ -483,11 +570,15 @@ def main() -> None:
             continue
         say(event="check", cls=key)
         row = check_class(cls)
+        checked.append((cls, row))
         say(event="class", cls=key, module=cls.__module__, **row)
         if row["outcome"] in ("ok", DEPENDS):
             healthy.append(cls)
         if row["outcome"] in ("crash", "unsendable", "replaced", "changed"):
             failing.append((key, cls, row))
+    for key, row in exceptions_inside(checked).items():
+        kept = {name: row[name] for name in ("outcome", "carries", "unsure")}
+        say(event="inside", cls=key, **kept)
     for key, cls, row in failing:
         if key in options["skip_fix"]:
             say(event="fix", cls=key, fix_on=None, why="trying one hung or killed the interpreter")
