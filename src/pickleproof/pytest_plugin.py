@@ -38,6 +38,10 @@ _ZERO = (
     "It sees exceptions of the project and its dependencies that tests catch with pytest.raises or"
     " assertRaises" + (", or in a file of the tests." if hasattr(sys, "monitoring") else ".")
 )
+# Taken now: this code also runs while a test has patched them.
+_normpath, _StringIO = os.path.normpath, io.StringIO
+_loggers = logging.root.manager
+_WINDOWS = os.name == "nt"
 _MOCK = re.compile(r"unittest\.mock\.|'(NonCallable)?(Magic|Async)?Mock' object|test\S*<locals>")
 _TEST_FILE = re.compile(
     r"(^|[\\/])(tests?|testing)[\\/]|(^|[\\/])(test_[^\\/]*|[^\\/]*_test|conftest)\.py$"
@@ -75,7 +79,12 @@ class Watcher:
     def __init__(self, config, mode: str):
         self.config, self.mode = config, mode
         # pytest before 6.1 has no rootpath
-        self.root = os.path.realpath(str(getattr(config, "rootpath", None) or config.rootdir))
+        given = str(getattr(config, "rootpath", None) or config.rootdir)
+        self.root = os.path.realpath(given)
+        self.cwd = os.getcwd()
+        self.roots = tuple(
+            _slashes(os.path.abspath(path)).rstrip("/") + "/" for path in (given, self.root)
+        )
         self.names = _own_names(self.root)
         self.seen = Counter()
         self.caught: list = []  # by the running test
@@ -83,6 +92,7 @@ class Watcher:
         self.files: dict = {}  # file name -> whether it belongs to the tests
         self.found: dict = {}  # on the controller: key -> finding
         self.checked: set = set()
+        self.elsewhere: dict = {}  # class -> its file, which may be the project's behind a link
         self.undo: list = []
         self._patch()
 
@@ -121,24 +131,41 @@ class Watcher:
             return
 
     def _handled(self, code, offset, exc):
-        name = code.co_filename
-        ours = self.files.get(name)
-        if ours is None:
-            ours = self.files[name] = self._of_the_tests(name)
-        if ours:
-            self.note(exc)
+        # An error that leaves this function is handled at the same place in the test, which calls
+        # this function again, without end. One that a signal raises, such as KeyboardInterrupt or
+        # the end of a time limit, is no Exception and comes back only once.
+        try:
+            name = code.co_filename
+            ours = self.files.get(name)
+            if ours is None:
+                ours = self.files[name] = self._of_the_tests(name)
+            if ours:
+                self.note(exc)
+        except Exception:
+            pass
 
     def _of_the_tests(self, path: str) -> bool:
-        try:
-            if not _same_drive(path, self.root):
-                return False
-            inside = os.path.relpath(os.path.realpath(path), self.root)
-        except (OSError, ValueError):
+        if path.startswith("<"):
             return False
-        _, installed, after = inside.replace("\\", "/").rpartition("site-packages/")
+        inside = self._inside(path)
+        _, installed, after = (inside or _slashes(path)).rpartition("site-packages/")
         if installed:
             return after.partition("/")[0] in self.names and bool(_TEST_FILE.search(after))
-        return not inside.startswith("..") and bool(_TEST_FILE.search(inside))
+        return bool(inside and _TEST_FILE.search(inside))
+
+    def _inside(self, path: str) -> str | None:
+        """The path from the root folder on, or None if it is elsewhere.
+
+        Decided by the text alone: a test may have replaced the functions that ask the disk, and
+        an answer that it prepared for the project must not go to us.
+        """
+        path = _slashes(path)
+        if not (path.startswith("/") or path[1:3] == ":/"):
+            path = _slashes(self.cwd + "/" + path)
+        for root in self.roots:
+            if path.startswith(root) or (_WINDOWS and path.lower().startswith(root.lower())):
+                return path[len(root) :]
+        return None
 
     def _wrap_exit(self, cls):
         original = cls.__exit__
@@ -175,8 +202,13 @@ class Watcher:
         """Keep an exception for later: a check in the middle of the test could change its result.
 
         So could keeping it, as its traceback holds the objects of the test. So a copy without the
-        traceback is kept. The ones that are never checked are not kept.
+        traceback is kept. The ones that are never checked are not kept. An error in here must not
+        reach the test.
         """
+        with contextlib.suppress(Exception):
+            self._note(exc)
+
+    def _note(self, exc: BaseException) -> None:
         if _not_ours(type(exc)):
             return
         for ref, index in self.last:
@@ -194,7 +226,8 @@ class Watcher:
             self.caught.append(_to_keep(exc))
 
     def _finding(self, exc: BaseException):
-        owner = self._owner(type(exc))
+        path = getattr(sys.modules.get(type(exc).__module__), "__file__", None) or ""
+        owner = None if _not_ours(type(exc)) else self._owner(class_name(type(exc)), path)
         if owner is None:
             return None
         result = check(exc)
@@ -203,6 +236,7 @@ class Watcher:
         return {
             "cls": result.cls,
             "owner": owner,
+            "file": path if owner == "dependency" else "",
             "outcome": result.outcome,
             "key": result.key,
             "error_type": result.error_type,
@@ -210,21 +244,28 @@ class Watcher:
             "error": _safe_text(result),
         }
 
-    def _owner(self, cls):
-        """Return "project", "dependency", or None for builtins and classes defined in tests."""
-        if _not_ours(cls):
-            return None
-        top = (cls.__module__ or "").partition(".")[0]
-        path = getattr(sys.modules.get(cls.__module__), "__file__", None) or ""
-        inside = (
-            os.path.relpath(os.path.realpath(path), self.root)
-            if path and _same_drive(path, self.root)
-            else ".."
-        )
-        outside = inside.startswith("..") or "site-packages" in inside
+    def _owner(self, name: str, path: str):
+        """Return "project", "dependency", or None for classes defined in tests."""
+        inside = self._inside(path) if path else None
+        outside = inside is None or "site-packages" in inside
         if not outside and _TEST_FILE.search(inside):
             return None
-        return "project" if top in self.names or not outside else "dependency"
+        return "project" if name.partition(".")[0] in self.names or not outside else "dependency"
+
+    def _follow_links(self):
+        """Look again at the classes of dependencies, now that no test has patched `os`."""
+        for name, path in self.elsewhere.items():
+            try:
+                owner = self._owner(name, os.path.realpath(os.path.join(self.cwd, path)))
+            except (OSError, ValueError):
+                continue
+            if owner is None:
+                self.checked.discard(name)
+            for key in [k for k, f in self.found.items() if f["cls"] == name]:
+                if owner is None:
+                    del self.found[key]
+                else:
+                    self.found[key]["owner"] = owner
 
     # Findings go out on the test report, which xdist passes on to the controller.
 
@@ -232,6 +273,8 @@ class Watcher:
     def pytest_runtest_makereport(self):
         outcome = yield
         caught, self.caught, self.last = self.caught, [], []
+        if not caught:
+            return
         findings = []
         with _quiet():
             for exc in caught:
@@ -245,6 +288,8 @@ class Watcher:
     def pytest_runtest_logreport(self, report):
         for finding in getattr(report, "pickleproof", ()):
             self.checked.add(finding["cls"])
+            if finding["file"]:
+                self.elsewhere[finding["cls"]] = finding["file"]
             if finding["outcome"] != OK:
                 self.found.setdefault(finding["key"], {**finding, "test": report.nodeid})
 
@@ -262,6 +307,7 @@ class Watcher:
     def pytest_sessionfinish(self, session):
         if hasattr(self.config, "workerinput"):
             return
+        self._follow_links()
         target = self.config.getoption("--pickleproof-write-baseline")
         if target:
             # Classes that this run did not see, for example because of -k, stay in the file.
@@ -335,13 +381,19 @@ def _not_ours(cls) -> bool:
 @contextlib.contextmanager
 def _quiet():
     """Unpickling runs the constructor again: do not show what it logs or prints."""
-    before = logging.root.manager.disable
-    logging.disable(logging.CRITICAL)
+    before = _loggers.disable
+    _disable(logging.CRITICAL)
     try:
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        with contextlib.redirect_stdout(_StringIO()), contextlib.redirect_stderr(_StringIO()):
             yield
     finally:
-        logging.disable(before)
+        _disable(before)
+
+
+def _disable(level):
+    """What `logging.disable` does, which a test may have patched."""
+    _loggers.disable = level
+    _loggers._clear_cache()
 
 
 def _safe_text(result) -> str:
@@ -350,8 +402,9 @@ def _safe_text(result) -> str:
     return ": " + result.error[:200] if match else ""
 
 
-def _same_drive(a: str, b: str) -> bool:
-    return os.path.splitdrive(os.path.realpath(a))[0].lower() == os.path.splitdrive(b)[0].lower()
+def _slashes(path: str) -> str:
+    path = _normpath(path)
+    return path.replace("\\", "/") if _WINDOWS else path
 
 
 def _own_names(root: str) -> set:

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import pickle
 import re
 import types
 import warnings
@@ -10,6 +9,7 @@ from concurrent.futures import Future
 from concurrent.futures.process import _ExceptionWithTraceback
 from dataclasses import dataclass, field
 from multiprocessing.reduction import ForkingPickler
+from pickle import loads as _loads  # taken now: a test may patch it
 
 OK = "ok"
 CRASH = "crash"  # the pool breaks: loading fails in the parent, or the worker dies
@@ -180,7 +180,7 @@ def check(exc: BaseException) -> Result:
         except BaseException as err:
             return Result(name, UNSENDABLE, type(err).__name__, _text(err))
         try:
-            got = pickle.loads(data)
+            got = _loads(data)
             got.__cause__ = Exception()  # the executor sets the remote traceback here
         except KeyboardInterrupt:
             raise
