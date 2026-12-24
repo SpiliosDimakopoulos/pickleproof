@@ -1,8 +1,11 @@
 import json
+import sys
+from types import SimpleNamespace
 
 import pytest
 
 from pickleproof import _run
+from pickleproof._audit import check_class
 from pickleproof._check import _SETS_TRACEBACK, _TESTS_TRUTH
 from pickleproof.cli import main
 
@@ -197,3 +200,15 @@ def test_what_an_exception_carries(capsys):
     out = capsys.readouterr().out
     assert "5 fine, 10 depend on what they carry" in out
     assert "carrypkg.Annotated: node (of type Node)" in out
+
+
+class Response:  # as that of requests: it pickles, and has no text for a reason yet
+    reason = None
+
+
+def test_a_response_need_not_be_that_of_requests(monkeypatch):
+    import badpkg
+
+    monkeypatch.setitem(sys.modules, "httpx", None)
+    monkeypatch.setitem(sys.modules, "requests", SimpleNamespace(Response=Response))
+    assert check_class(badpkg.BytesOnly)["outcome"] == "ok"

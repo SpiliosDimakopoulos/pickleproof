@@ -204,7 +204,8 @@ def _guess(param: inspect.Parameter, hints: dict, plan: str, keys):
         if raw is param.empty
         else (raw if isinstance(raw, str) else getattr(raw, "__name__", str(raw)))
     )
-    value = _http(name, text)
+    # "response" may be that of another library, such as httplib2: the last plans take none of ours.
+    value = _http(name, text) if text or plan != "bytes" else None
     if value is None and param.name in hints:
         value = _from_type(hints[param.name], name, keys)
     if value is not None and not (plan == "stand-ins" and isinstance(value, str)):
