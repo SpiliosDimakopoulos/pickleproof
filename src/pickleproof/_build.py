@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import collections.abc as abc
 import datetime
 import enum
@@ -11,6 +12,9 @@ import pickle
 import sys
 import typing
 import uuid
+
+
+CALLS: dict = {}  # id of a class -> how the package calls it with keywords, filled by the audit
 
 
 class Unbuilt(Exception):
@@ -162,6 +166,11 @@ def _from_type(tp, name: str, keys):
         return _SIMPLE[base]
     if issubclass(base, enum.Enum):
         return next(iter(base), None)
+    if issubclass(base, OSError):
+        try:
+            return base(7, "v")
+        except Exception:
+            return OSError(7, "v")
     if issubclass(base, BaseException):
         return ValueError("v")
     if base is type:
@@ -284,6 +293,11 @@ def _pickles(value) -> bool:
         return False
 
 
+def _value(param, hints, plan, keys):
+    value = _guess(param, hints, plan, keys)
+    return value if _pickles(value) else StandIn(param.name)
+
+
 def _attempt(cls, func, params, hints, plan, optional):
     """Call the class. If it raises KeyError for a missing keyword, add that and try again."""
     takes_kwargs = any(p.kind is p.VAR_KEYWORD for p in params)
@@ -295,9 +309,7 @@ def _attempt(cls, func, params, hints, plan, optional):
                 p.default is not p.empty and p.name not in optional
             ):
                 continue
-            value = _guess(p, hints, plan, keys)
-            if not _pickles(value):
-                value = StandIn(p.name)
+            value = _value(p, hints, plan, keys)
             if p.kind is p.KEYWORD_ONLY or (
                 p.default is not p.empty and p.kind is not p.POSITIONAL_ONLY
             ):
@@ -321,8 +333,109 @@ def _attempt(cls, func, params, hints, plan, optional):
             keys.append(key)
 
 
+def _hints(func) -> dict:
+    try:
+        return typing.get_type_hints(func)
+    except Exception:
+        hints = {}
+        for name, value in getattr(func, "__annotations__", {}).items():
+            try:  # one unresolvable name must not hide the others
+                hints[name] = (
+                    eval(value, vars(sys.modules[func.__module__]))
+                    if isinstance(value, str)
+                    else value
+                )
+            except Exception:
+                pass
+        return hints
+
+
+def called(cls: type, how: str):
+    """Build the class as in a call, or return None if it cannot be called like that.
+
+    `how` is "called (..., code=404)": the arguments as in the source, with `...` for each value to
+    make up. "by keyword" passes everything that is required by name.
+    """
+    func, params = _constructor(cls)
+    if func is None or params is None:
+        return None
+    if how == "by keyword":
+        needed = [
+            p
+            for p in params
+            if p.default is p.empty and p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)
+        ]
+        if all(p.kind is not p.POSITIONAL_OR_KEYWORD for p in needed):
+            return None  # no other way than those of `_ways`
+        args = [... for p in needed if p.kind is p.POSITIONAL_ONLY]
+        kwargs = {p.name: ... for p in needed if p.kind is not p.POSITIONAL_ONLY}
+    else:
+        call = ast.parse("f" + how[len("called ") :], mode="eval").body
+        args, kwargs = call.args, {k.arg: k.value for k in call.keywords}
+    try:
+        inspect.Signature(params).bind(*args, **kwargs)
+    except (TypeError, ValueError):
+        return None
+    slots = [p for p in params if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]
+    rest = next((p for p in params if p.kind is p.VAR_POSITIONAL), None)
+    named = {p.name: p for p in params if p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)}
+    hints = _hints(func)
+    for plan in _PLANS:
+        keys: list = []  # that a made-up dict has to have
+        while len(keys) < 20:
+
+            def fill(value, param, plan=plan, keys=keys):
+                if value is ... or isinstance(value, ast.Constant) and value.value is ...:
+                    return _value(param, hints, plan, keys)
+                if isinstance(value, ast.Name):
+                    return ...  # written as Ellipsis
+                # Read again for each try, because the class may change a list.
+                return ast.literal_eval(value) if isinstance(value, ast.AST) else value
+
+            try:
+                exc = cls(
+                    *[fill(v, slots[i] if i < len(slots) else rest) for i, v in enumerate(args)],
+                    **{
+                        k: fill(
+                            v, named.get(k) or inspect.Parameter(k, inspect.Parameter.KEYWORD_ONLY)
+                        )
+                        for k, v in kwargs.items()
+                    },
+                )
+                str(exc)
+                return exc
+            except KeyError as err:
+                key = err.args[0] if err.args else None
+                if not isinstance(key, str) or key in keys:
+                    break
+                keys.append(key)
+                if how == "by keyword" and any(p.kind is p.VAR_KEYWORD for p in params):
+                    kwargs.setdefault(key, "v")
+            except Exception:
+                break
+    return None
+
+
 def build(cls: type):
-    """Yield ("required", exc) and, if there are optional arguments, ("optional", exc)."""
+    """Yield (how, exc) for the ways to build it: "required", "optional", and as the package does."""
+    error, count = None, 0
+    try:
+        for way in _ways(cls):
+            count += 1
+            yield way
+    except Exception as err:
+        error = err
+    for how in CALLS.get(id(cls), ()):
+        exc = called(cls, how)
+        if exc is not None:
+            count += 1
+            yield how, exc
+    if error is not None and not count:
+        raise error
+
+
+def _ways(cls: type):
+    """("required", exc) and, if there are optional arguments, ("optional", exc)."""
     func, params = _constructor(cls)
     if params is None:  # compiled code without a signature
         for count in (1, 0, 2, 3, 4, 5, 6):
@@ -339,19 +452,7 @@ def build(cls: type):
     if func is None:
         yield "required", cls(*_builtin_args(cls))
         return
-    try:
-        hints = typing.get_type_hints(func)
-    except Exception:
-        hints = {}
-        for name, value in getattr(func, "__annotations__", {}).items():
-            try:  # one unresolvable name must not hide the others
-                hints[name] = (
-                    eval(value, vars(sys.modules[func.__module__]))
-                    if isinstance(value, str)
-                    else value
-                )
-            except Exception:
-                pass
+    hints = _hints(func)
     first, plan = None, None
     errors = []
     for plan in _PLANS:

@@ -21,8 +21,6 @@ TITLES = {
 
 
 def read_baseline(path) -> set:
-    if not path or not Path(path).exists():
-        return set()
     lines = Path(path).read_text(encoding="utf-8").splitlines()
     return {line.strip() for line in lines if line.strip() and not line.startswith("#")}
 
@@ -50,7 +48,11 @@ def _what(row: dict) -> str:
         text = "differs: " + ", ".join(row["changes"][:6])
     else:
         text = f"{row['error_type']}: {row['error']}"
-    return text + (" (seen with the optional arguments filled)" if row["how"] == "optional" else "")
+    if row["how"] == "optional":
+        return text + " (seen with the optional arguments filled)"
+    if row["how"].startswith("called"):
+        return f"{text} (seen when {row['how']}, as in the package's own code)"
+    return text
 
 
 def _print_list(title: str, lines: list, limit: int | None) -> None:
@@ -85,12 +87,12 @@ def _print_findings(outcome: str, rows: list, limit: int | None) -> None:
         print(f"  ... and {len(rows) - limit} more (--all)")
 
 
-def _print_fixes(rows: list) -> None:
+def _print_fixes(rows: list, new: str) -> None:
     fixable = [row for row in rows if row.get("fix_on")]
     if fixable:
         print("\nSuggested fix, tried on each class counted here:")
         for target, number in sorted(Counter(row["fix_on"] for row in fixable).items()):
-            print(f"  on {target}: fixes {_count(number, 'class', 'es')}")
+            print(f"  on {target}: fixes {_count(number, new + 'class', 'es')}")
     for kind, snippet in ((None, SNIPPET), ("setattr", IMMUTABLE_SNIPPET)):
         targets = sorted(row["fix_on"] for row in fixable if row.get("fix_kind") == kind)
         if targets:
@@ -125,6 +127,8 @@ def report(result: dict, known: set, show_all: bool) -> list:
         print(f"Incomplete: {result['error']}")
     if result["import_cut_at"]:
         print(f"Incomplete: out of time for imports at {result['import_cut_at']}; raise --timeout")
+    if result["calls_cut_at"]:
+        print(f"Out of time for reading the package's own calls at {result['calls_cut_at']}")
     faults = [row for outcome in FAULTS for row in rows[outcome]]
     new = [row for row in faults if row["key"] not in known]
     if len(new) < len(faults):
@@ -133,14 +137,19 @@ def report(result: dict, known: set, show_all: bool) -> list:
     for outcome in FAULTS:
         _print_findings(outcome, [row for row in new if row["outcome"] == outcome], None)
     _print_findings("changed", rows["changed"], None if show_all else 10)
-    _print_fixes(new)
+    _print_fixes(new, "new " if len(new) < len(faults) else "")
     _print_list(
         "Not confirmed, a real pool delivered these:",
         [row["cls"] for row in rows["not confirmed"]],
         None,
     )
     _print_list(
-        "Not checked, no instance could be built:",
+        "Fails with made-up arguments passed by keyword; no such call was found (warning):",
+        [row["cls"] for row in result["classes"] if row.get("by_keyword")],
+        None if show_all else 10,
+    )
+    _print_list(
+        "Not checked:",
         [f"{row['cls']}: {row['error']}" for row in rows["not checked"]],
         None if show_all else 10,
     )
@@ -166,13 +175,21 @@ def main(argv=None) -> int:
     parser.add_argument(
         "--mp-pool", action="store_true", help="try multiprocessing.Pool as well (12 s each)"
     )
+    parser.add_argument(
+        "--strict", action="store_true", help="exit with 2 if a module could not be imported"
+    )
     parser.add_argument("--all", action="store_true", help="do not shorten long lists")
     options = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
 
+    if options.baseline and not Path(options.baseline).is_file():
+        parser.error(f"no baseline at {options.baseline}; --write-baseline makes one")
+    try:
+        known = read_baseline(options.baseline) if options.baseline else set()
+    except (OSError, ValueError) as err:
+        parser.error(f"cannot read {options.baseline}: {err}")
     result = _run.audit(options.package, options.timeout)
-    known = read_baseline(options.baseline)
     if not options.no_proof:
         faults = [r for r in result["classes"] if r["outcome"] in FAULTS and r["key"] not in known]
         chosen = _representatives(faults)
@@ -185,13 +202,15 @@ def main(argv=None) -> int:
         Path(options.json).write_text(json.dumps(result, indent=1), encoding="utf-8")
     new = report(result, known, options.all)
     incomplete = result["error"] or result["import_cut_at"]
+    if options.strict and result["failed_imports"]:
+        incomplete = "not every module was imported"
     if options.write_baseline and incomplete:
         print("The baseline was not written because the check is incomplete.")
         return 2
     if options.write_baseline:
-        write_baseline(
-            options.write_baseline, {r["key"] for r in result["classes"] if r["outcome"] in FAULTS}
-        )
+        keys = {r["key"] for r in result["classes"] if r["outcome"] in FAULTS}
+        write_baseline(options.write_baseline, keys)
+        print(f"\nSaved {_count(len(keys), 'known failure')} to {options.write_baseline}")
         return 0
     if new:
         return 1

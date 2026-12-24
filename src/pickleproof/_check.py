@@ -6,6 +6,7 @@ import pickle
 import re
 import types
 import warnings
+from concurrent.futures import Future
 from concurrent.futures.process import _ExceptionWithTraceback
 from dataclasses import dataclass, field
 from multiprocessing.reduction import ForkingPickler
@@ -35,7 +36,24 @@ def _worker_sets_traceback() -> bool:
     return "__traceback__" in touched
 
 
+def _future_tests_truth() -> bool:
+    """Whether this Python tests `if self._exception` (up to 3.12) and so loses a false one."""
+
+    class Probe(Exception):
+        def __bool__(self):
+            return False
+
+    future: Future = Future()
+    future.set_exception(Probe())
+    try:
+        future.result(0)
+    except Probe:
+        return False
+    return True
+
+
 _SETS_TRACEBACK = _worker_sets_traceback()
+_TESTS_TRUTH = _future_tests_truth()
 
 
 @dataclass
@@ -160,4 +178,12 @@ def check(exc: BaseException) -> Result:
         except BaseException as err:
             return Result(name, CRASH, type(err).__name__, _text(err))
         changes = compare(type(exc), text, before, got)
+        if _TESTS_TRUTH:
+            try:
+                if not got:
+                    changes.append("dropped because it is false")
+            except KeyboardInterrupt:
+                raise
+            except BaseException as err:  # the worker or the parent stops on it
+                return Result(name, CRASH, type(err).__name__, f"bool() of it fails: {_text(err)}")
     return Result(name, CHANGED if changes else OK, changes=changes)

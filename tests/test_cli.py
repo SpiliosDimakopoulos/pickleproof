@@ -3,7 +3,7 @@ import json
 import pytest
 
 from pickleproof import _run
-from pickleproof._check import _SETS_TRACEBACK
+from pickleproof._check import _SETS_TRACEBACK, _TESTS_TRUTH
 from pickleproof.cli import main
 
 
@@ -25,6 +25,8 @@ def test_every_class_is_accounted_for(rows):
         "Refuses": "not checked", "Nested": "crash",
         "Immutable": "crash" if _SETS_TRACEBACK else "ok", "Frozen": "crash" if _SETS_TRACEBACK else "ok",
         "Shop": "ok", "ShopCrash": "crash", "ShopFine": "ok",
+        "Loose": "ok", "LeftBehind": "not checked", "Many": "changed" if _TESTS_TRUTH else "ok",
+        "ByKeyword": "crash", "ByKeywordUnused": "ok",
     }  # fmt: skip
 
 
@@ -40,6 +42,43 @@ def test_fix_is_offered_only_where_it_works(rows):
         )
         assert "frozen=True" in rows["Frozen"]["why"]
     assert rows["ShopCrash"]["fix_on"] == "badpkg.ShopCrash"  # on Shop it would harm ShopFine
+
+
+def test_keywords_as_the_package_calls_it(rows):
+    assert rows["ByKeyword"]["how"] == "called (code=7, detail='v')"
+    assert rows["ByKeyword"]["fix_on"] == "badpkg.ByKeyword"
+    assert rows["ByKeywordUnused"]["by_keyword"] == "crash"
+    proof = _run.prove([rows["ByKeyword"], {**rows["Many"], "how": "required"}])
+    assert proof["badpkg.ByKeyword"]["proof"] == "breaks the pool"
+    lost = "is dropped: the caller gets None"
+    assert proof["badpkg.Many"]["proof"] == (lost if _TESTS_TRUTH else "arrives")
+
+
+def test_only_calls_that_are_certain_count():
+    result = _run.audit("callpkg")
+    assert result["error"] is None and result["calls_cut_at"] is None
+    rows = {row["cls"].rpartition(".")[2]: row for row in result["classes"]}
+    assert {name: row["outcome"] for name, row in rows.items()} == {
+        "Keyword": "ok", "Direct": "crash", "LocalAlias": "crash", "ModuleAlias": "crash",
+        "WithExtra": "crash", "Latin": "crash", "OfAnother": "ok", "Rebound": "ok",
+        "InTests": "ok", "OnlySeven": "ok", "WrongCall": "ok", "SecondOnly": "unsendable",
+        "Unhashable": "unsendable", "BoolFails": "crash" if _TESTS_TRUTH else "ok",
+        "WantsFileError": "ok", "ReboundInModule": "ok", "InDefault": "ok", "Walrus": "ok",
+        "ByModuleAlias": "crash", "Order": "ok", "ChangesList": "ok", "Dots": "crash",
+        "Copied": "ok",
+    }  # fmt: skip
+    assert rows["ModuleAlias"]["how"] == "called (code=...)"
+    assert {name for name, row in rows.items() if row.get("by_keyword")} == {
+        "Keyword", "OfAnother", "Rebound", "InTests", "OnlySeven", "WrongCall",
+        "ReboundInModule", "InDefault", "Walrus",
+    }  # fmt: skip
+    faults = [rows[name] for name in ("SecondOnly", "Unhashable", "BoolFails")]
+    proofs = {k.rpartition(".")[2]: v["proof"] for k, v in _run.prove(faults).items()}
+    assert proofs == {
+        "SecondOnly": "arrives as TypeError",
+        "Unhashable": "arrives as TypeError",
+        "BoolFails": "breaks the pool" if _TESTS_TRUTH else "arrives",
+    }
 
 
 def test_real_pool_agrees(rows):
@@ -85,13 +124,18 @@ def test_command_and_baseline(tmp_path, capsys):
     out = capsys.readouterr().out
     assert (
         "badpkg.Crash" in out
-        and "1 not checked" in out
+        and "2 not checked" in out
         and "badpkg.broken" in out
         and "def __reduce__" in out
     )
-    assert len(json.loads(data.read_text())["classes"]) == 22
+    assert len(json.loads(data.read_text())["classes"]) == 27
+    with pytest.raises(SystemExit) as stop:
+        main(["badpkg", "--no-proof", "--baseline", str(baseline)])
+    assert stop.value.code == 2 and "no baseline at" in capsys.readouterr().err
     assert main(["badpkg", "--no-proof", "--write-baseline", str(baseline)]) == 0
+    assert "known failures to" in capsys.readouterr().out
     assert main(["badpkg", "--no-proof", "--baseline", str(baseline)]) == 0
+    assert main(["badpkg", "--no-proof", "--strict", "--baseline", str(baseline)]) == 2
     kept = [line for line in baseline.read_text().splitlines() if "OsCrash" not in line]
     baseline.write_text("\n".join(kept))
     capsys.readouterr()
@@ -108,4 +152,9 @@ def test_unknown_package(capsys):
 def test_an_incomplete_check_writes_no_baseline(tmp_path):
     baseline = tmp_path / "known.txt"
     assert main(["no_such_package_here", "--write-baseline", str(baseline)]) == 2
+    assert main(["badpkg", "--no-proof", "--strict", "--write-baseline", str(baseline)]) == 2
     assert not baseline.exists()
+    baseline.write_bytes(b"\xff\xfe")
+    with pytest.raises(SystemExit) as stop:
+        main(["badpkg", "--baseline", str(baseline)])
+    assert stop.value.code == 2

@@ -56,15 +56,24 @@ Suggested fix, tried on each class counted here:
 ```
 
 The command imports the modules of the package in a child process and creates each exception class
-with made-up arguments. "Cannot be sent" means that the worker fails to pickle the exception, so a
-pickling error arrives instead. "Changed" means that it arrives with a different message or without
-some of its data; this is only a warning. Classes it could not create are listed as "not checked".
+with made-up arguments: once with those it requires, once with the optional ones as well, and in up to
+8 of the ways the package's own code calls it with keywords. "Cannot be sent" means that the worker
+fails to pickle the exception, so a pickling error arrives instead. "Changed" means that it arrives
+with a different message or without some of its data; this is only a warning. Classes it could not
+create are listed as "not checked".
 
-The exit code is 1 if a class crashes or cannot be sent. To start using it in CI on a package that
-already has some, save them first and only new ones will count:
+The exit code is 1 if a class crashes or cannot be sent, and 2 if the check could not finish.
+Classes that are "not checked" and modules that do not import do not change it; with `--strict` a
+module that does not import gives 2, unless a class fails, which gives 1. To start using it in CI on
+a package that already has some, save them first and only new ones will count:
 
     pickleproof mypackage --write-baseline pickleproof.txt
     pickleproof mypackage --baseline pickleproof.txt
+
+`--json FILE` writes everything it found. `classes` has one entry per class, with `cls`, `outcome`
+(`ok`, `crash`, `unsendable`, `changed`, `not checked` or `not confirmed`), `error` and, if it could
+be created, `how`. A class that fails also has `fix_on`. `failed_imports` has the modules that did
+not import, with the reason.
 
 ## Checking the errors in your tests
 
@@ -85,8 +94,9 @@ pickleproof_baseline = pickleproof.txt
 The baseline is optional and is written by `pytest --pickleproof-write-baseline=pickleproof.txt`.
 Classes that the run did not see keep their line.
 
-The plugin sees fewer classes than the command, but with real contents. An exception that keeps an
-open connection or a lock is only found this way. Its report names the attributes that changed but
+For CI start with the command, because it looks at every class. The plugin sees fewer classes, but
+with real contents, so use it beside the command if your exceptions hold objects. One that keeps an
+open connection or a lock that was passed in from outside is only found this way. Its report names the attributes that changed but
 leaves out their values.
 
 A single exception can be checked with `pickleproof.check(exc).ok`.
@@ -94,13 +104,21 @@ A single exception can be checked with `pickleproof.check(exc).ok`.
 ## Limits
 
 The command imports the package, so do not run it on code you do not trust. It leaves out tests,
-examples, benchmarks, vendored code and folders without an `__init__.py`, and does not see classes
-created at run time or in modules that fail to import. Those modules are listed but do not change
-the exit code. Since the arguments are made up, a class can also fail on real data that pickleproof
-did not think of.
+examples, benchmarks and vendored code, and folders without an `__init__.py` that the package does not
+import. It does not see classes created at run time or in modules that fail to import. Those modules
+are listed but do not change the exit code.
 
-The suggested fix was tried on the listed classes, not on subclasses defined elsewhere. Read it
-before using it.
+"Fine" from the command means fine in the ways it tried, with made-up arguments. It mostly misses a
+fault that comes from what a real exception holds, such as a connection, a request or a local
+function. Use the pytest plugin for that, on tests that raise the exception for real.
+
+It reads calls such as `ApiError(message, response=r)` from the package's code, but only where the
+class is certain. It does not follow variables, `cls(...)` or `**options`, and it skips files over 2
+MB. A value that is not written out in the call is made up. A class that breaks only when it is
+called by keyword, without such a call in the package, is listed as a warning.
+
+The suggested fix does not change how the class is called. It was tried on the listed classes, not on
+subclasses defined elsewhere. Read it before using it.
 
 [benchmark](https://github.com/SpiliosDimakopoulos/pickleproof/tree/main/benchmark) has the results
 for 51 packages, checked against real process pools, and a comparison with flake8-bugbear's B042.

@@ -6,6 +6,8 @@ Each step is announced before it starts, so the parent knows what to skip after 
 
 from __future__ import annotations
 
+import ast
+import gc
 import importlib
 import json
 import os
@@ -13,6 +15,8 @@ import pkgutil
 import re
 import sys
 import time
+import tokenize
+import types
 import warnings
 
 # Tests, examples and vendored copies are not the package's own errors.
@@ -30,6 +34,7 @@ def subclasses(cls: type):
 
 def package_classes(name: str) -> list:
     """(name, class) of the package's exceptions, going by __module__."""
+    gc.collect()  # attrs and dataclasses replace a class to give it slots and leave the first one behind
     found = {}
     for cls in subclasses(BaseException):
         module = cls.__module__ if isinstance(cls.__module__, str) else ""
@@ -40,10 +45,25 @@ def package_classes(name: str) -> list:
     return sorted(found.items())
 
 
-def import_all(name: str, skip, say, deadline: float) -> None:
+def import_all(name: str, skip, say, deadline: float) -> set:
+    """Import the modules of the package and return those that failed."""
     root = importlib.import_module(name)
     queue = [(name, getattr(root, "__path__", None))]
-    while queue:
+    listed, failed = {name}, set()
+    while True:
+        if not queue:  # folders without __init__.py, but only those that the package itself uses
+            for module, loaded in sorted(sys.modules.items(), key=lambda item: item[0]):
+                if (
+                    module.startswith(name + ".")
+                    and module not in listed
+                    and getattr(loaded, "__file__", None) is None
+                    and getattr(loaded, "__path__", None)
+                    and not _SKIP.search(module[len(name) :])
+                ):
+                    queue.append((module, list(loaded.__path__)))
+                    listed.add(module)
+            if not queue:
+                return failed
         parent, path = queue.pop(0)
         try:
             children = sorted(pkgutil.iter_modules(path or []), key=lambda m: m.name)
@@ -53,28 +73,250 @@ def import_all(name: str, skip, say, deadline: float) -> None:
             module = f"{parent}.{info.name}"
             if _SKIP.search(module[len(name) :]):
                 continue
+            if module in listed:
+                continue
+            listed.add(module)
             if module in skip:
+                failed.add(module)
                 say(event="failed", module=module, why="hung or killed the interpreter")
                 continue
             if time.monotonic() > deadline:
                 say(event="cut", module=module)
-                return
+                return failed
             say(event="import", module=module)
             try:
                 loaded = importlib.import_module(module)
             except KeyboardInterrupt:
                 raise
             except BaseException as err:
+                failed.add(module)
                 say(event="failed", module=module, why=f"{type(err).__name__}: {err}"[:200])
                 continue
             if info.ispkg:
                 queue.append((module, getattr(loaded, "__path__", None)))
 
 
+def unusable(cls: type, failed: set) -> str:
+    """The module that failed to import and left the class behind, or an empty string."""
+    parts = cls.__module__.split(".")
+    for end in range(1, len(parts) + 1):
+        module = ".".join(parts[:end])
+        if module in failed and module not in sys.modules:
+            return module
+    return ""
+
+
+_SCOPES = (
+    ast.FunctionDef,
+    ast.AsyncFunctionDef,
+    ast.ClassDef,
+    ast.Lambda,
+    ast.ListComp,
+    ast.SetComp,
+    ast.DictComp,
+    ast.GeneratorExp,
+)
+_UNKNOWN = object()
+
+
+class _Calls(ast.NodeVisitor):
+    """Finds the calls with keywords whose class is certain, and says how they pass arguments.
+
+    A name that a function binds itself is unknown, unless it does so with one import. So is a name
+    that the module binds more than once.
+    """
+
+    def __init__(self, module, tree, deadline: float):
+        self.module, self.deadline = module, deadline
+        self.scopes: list = []  # (is a class body, name -> object)
+        self.found: list = []  # (class, how)
+        self.rebound = {
+            n for node in ast.walk(tree) if isinstance(node, ast.Global) for n in node.names
+        }
+        self._bound(tree, self.rebound)
+
+    def _imported(self, node) -> dict:
+        found = {}
+        for alias in node.names:
+            if isinstance(node, ast.ImportFrom):
+                package = getattr(self.module, "__package__", None) or ""
+                base = package.rsplit(".", node.level - 1)[0] if node.level else ""
+                full = ".".join(filter(None, (base, node.module)))
+                value = _member(sys.modules.get(full), alias.name)
+                if value is _UNKNOWN:
+                    value = sys.modules.get(f"{full}.{alias.name}", _UNKNOWN)
+                found[alias.asname or alias.name] = value
+            else:
+                name = alias.name if alias.asname else alias.name.partition(".")[0]
+                found[alias.asname or name] = sys.modules.get(name, _UNKNOWN)
+        return found
+
+    def _bound(self, scope, twice: set | None = None) -> dict:
+        names: dict = {}
+        free = set()
+
+        def bind(name, value=_UNKNOWN):
+            if name in names:
+                value = _UNKNOWN
+                if twice is not None:
+                    twice.add(name)
+            names[name] = value
+
+        todo = list(ast.iter_child_nodes(scope))
+        while todo:
+            node = todo.pop()
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                bind(node.name)
+            elif isinstance(node, ast.arg):
+                bind(node.arg)
+            elif isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
+                bind(node.id)
+            elif isinstance(node, ast.ExceptHandler) and node.name:
+                bind(node.name)
+            elif isinstance(node, (ast.Global, ast.Nonlocal)):
+                free.update(node.names)
+            elif isinstance(node, (ast.Import, ast.ImportFrom)):
+                for name, value in self._imported(node).items():
+                    bind(name, value)
+            elif type(node).__name__ in ("MatchAs", "MatchStar", "MatchMapping"):
+                bind(getattr(node, "name", None) or getattr(node, "rest", None))
+            if not isinstance(node, _SCOPES):
+                todo.extend(ast.iter_child_nodes(node))
+            elif not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                for inner in ast.walk(node):  # `:=` in a comprehension binds outside of it
+                    if isinstance(inner, ast.NamedExpr):
+                        bind(inner.target.id)
+        # A `global` or `nonlocal` name is rebound somewhere, so it is not certain either.
+        return {**names, **dict.fromkeys(free, _UNKNOWN)}
+
+    def _resolve(self, node):
+        if isinstance(node, ast.Attribute):
+            return _member(self._resolve(node.value), node.attr)
+        if not isinstance(node, ast.Name):
+            return _UNKNOWN
+        for depth, (is_class, names) in enumerate(reversed(self.scopes)):
+            if node.id in names and not (is_class and depth):  # methods do not see the class body
+                return names[node.id]
+        if node.id in self.rebound:
+            return _UNKNOWN
+        return vars(self.module).get(node.id, _UNKNOWN)
+
+    def visit(self, node):
+        if time.monotonic() > self.deadline:
+            raise TimeoutError
+        if not isinstance(node, _SCOPES):
+            return super().visit(node)
+        body = []
+        for name, value in ast.iter_fields(node):
+            if name == "args":  # defaults and annotations belong to the scope outside
+                for default in (*value.defaults, *filter(None, value.kw_defaults)):
+                    self.visit(default)
+            elif name in ("body", "elt", "key", "value", "generators"):
+                body += value if isinstance(value, list) else [value]
+            elif name in ("decorator_list", "bases"):
+                for outer in value:
+                    self.visit(outer)
+        self.scopes.append((isinstance(node, ast.ClassDef), self._bound(node)))
+        try:
+            for inner in body:
+                self.visit(inner)
+        finally:
+            self.scopes.pop()
+
+    def visit_Call(self, node):
+        if (
+            node.keywords
+            and all(k.arg for k in node.keywords)
+            and not any(isinstance(a, ast.Starred) for a in node.args)
+        ):
+            args = [_literal(a) for a in node.args]
+            args += [f"{k.arg}={_literal(k.value)}" for k in node.keywords]
+            self.found.append((self._resolve(node.func), f"called ({', '.join(args)})"))
+        self.generic_visit(node)
+
+
+def _member(owner, name: str):
+    """What `owner.name` is, without running code of the package."""
+    if isinstance(owner, types.ModuleType):
+        return vars(owner).get(name, _UNKNOWN)
+    if isinstance(owner, type):
+        return next((vars(k)[name] for k in owner.__mro__ if name in vars(k)), _UNKNOWN)
+    return _UNKNOWN
+
+
+def _literal(node) -> str:
+    """The value as source, or `...` if only running the package would tell."""
+    try:
+        value = ast.literal_eval(node)
+        text = repr(value)
+        if value is ...:
+            return text  # "Ellipsis", as `...` stands for what is not known
+        ast.literal_eval(text)
+    except Exception:
+        return "..."
+    return text if len(text) <= 200 else "..."
+
+
+def _shape(how: str) -> tuple:
+    call = ast.parse("f" + how[len("called ") :], mode="eval").body
+    return len(call.args), tuple(sorted(k.arg for k in call.keywords))
+
+
+def find_calls(name: str, classes: list, failed: set, limit: float = 20, most: int = 8) -> tuple:
+    """How the package's own code calls each class with keywords, as `_build.called` takes it.
+
+    Returns {id of the class: calls} and the module where the time ran out, if it did. A class
+    has at most `most` calls, first those that pass other arguments and then those with other values.
+    """
+    ours = {id(cls) for _, cls in classes}
+    found: dict = {}
+    cut_at = ""
+    if not ours:
+        return found, cut_at
+    modules = [
+        (module, loaded)
+        for module, loaded in sorted(sys.modules.items(), key=lambda item: item[0])
+        if isinstance(loaded, types.ModuleType) and (module + ".").startswith(name + ".")
+    ]
+    names = {cls.__name__ for _, cls in classes}
+    names.update(k for _, m in modules for k, v in list(vars(m).items()) if id(v) in ours)
+    mention = re.compile(r"\b(?:" + "|".join(map(re.escape, sorted(names))) + r")\b")
+    deadline = time.monotonic() + limit
+    for module, loaded in modules:
+        path = vars(loaded).get("__file__")
+        if module in failed or _SKIP.search(module[len(name) :]) or not str(path).endswith(".py"):
+            continue
+        try:
+            if time.monotonic() > deadline or os.path.getsize(path) > 2_000_000:
+                cut_at = cut_at or module
+                continue
+            with tokenize.open(path) as file:
+                source = file.read()
+            if not mention.search(source):
+                continue
+            tree = ast.parse(source)
+            calls = _Calls(loaded, tree, deadline)
+            try:
+                calls.visit(tree)
+            except TimeoutError:
+                cut_at = cut_at or module
+        except (OSError, ValueError, SyntaxError, RecursionError, MemoryError):
+            continue
+        for cls, how in calls.found:
+            if id(cls) in ours and len(found.setdefault(id(cls), {})) < 200:
+                found[id(cls)][how] = None
+    for key, ways in found.items():
+        first: dict = {}
+        for how in ways:
+            first.setdefault(_shape(how), how)
+        found[key] = [*first.values(), *(h for h in ways if h not in first.values())][:most]
+    return found, cut_at
+
+
 def check_class(cls: type) -> dict:
     """The worst result over the ways the class can be built."""
-    from ._build import Unbuilt, build
-    from ._check import CHANGED, OK, check
+    from ._build import Unbuilt, build, called
+    from ._check import CHANGED, CRASH, OK, UNSENDABLE, check
 
     rank = {OK: 0, CHANGED: 1}
     best = None
@@ -94,6 +336,16 @@ def check_class(cls: type) -> dict:
     if best is None:
         return {"outcome": "not checked", "error": "no way to build it"}
     how, result = best
+    by_keyword = ""
+    if result.outcome in (OK, CHANGED):
+        try:
+            exc = called(cls, "by keyword")
+            other = check(exc) if exc is not None else result
+            by_keyword = other.outcome if other.outcome in (CRASH, UNSENDABLE) else ""
+        except KeyboardInterrupt:
+            raise
+        except BaseException:
+            pass
     return {
         "outcome": result.outcome,
         "how": how,
@@ -101,6 +353,7 @@ def check_class(cls: type) -> dict:
         "error": result.error[:300],
         "changes": result.changes,
         "key": result.key,
+        "by_keyword": by_keyword,
     }
 
 
@@ -122,15 +375,26 @@ def main() -> None:
         root = importlib.import_module(name)
         folders = list(getattr(root, "__path__", None) or [])
         say(event="found", path=folders[0] if folders else getattr(root, "__file__", None))
-        import_all(name, skip, say, time.monotonic() + options["import_budget"])
+        failed = import_all(name, skip, say, time.monotonic() + options["import_budget"])
     except BaseException as err:
         say(event="fatal", why=f"{type(err).__name__}: {err}"[:300])
         out.flush()
         os._exit(0)
+    from ._build import CALLS
     from ._fix import find_fix
 
     failing, healthy, cache = [], [], {}
-    for key, cls in package_classes(name):
+    classes = package_classes(name)
+    calls, cut_at = find_calls(name, classes, failed)
+    CALLS.update(calls)
+    if cut_at:
+        say(event="calls cut", module=cut_at)
+    for key, cls in classes:
+        module = unusable(cls, failed)
+        if module:
+            why = f"{module} does not import"
+            say(event="class", cls=key, outcome="not checked", error=why)
+            continue
         if key in skip:
             say(
                 event="class",

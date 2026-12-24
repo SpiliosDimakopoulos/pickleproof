@@ -1,0 +1,2 @@
+class Loose(Exception):
+    pass

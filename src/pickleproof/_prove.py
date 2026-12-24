@@ -57,7 +57,7 @@ def in_executor(key: str, module: str, how: str, fix_on: tuple | None = None) ->
             return f"not proven: the worker did not start ({type(err).__name__})"
         try:
             pool.submit(throw, key, module, how).result(_ONCE)
-            return "not proven: nothing was raised"
+            return "is dropped: the caller gets None"
         except cf.process.BrokenProcessPool:
             return "breaks the pool"
         except cf.TimeoutError as err:
