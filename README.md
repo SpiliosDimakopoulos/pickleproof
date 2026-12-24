@@ -23,7 +23,7 @@ and suggests a fix that it has tried on them.
 
 ## Install
 
-    pip install git+https://github.com/SpiliosDimakopoulos/pickleproof
+    pip install pickleproof
 
 It needs Python 3.9 or later and has no dependencies.
 
