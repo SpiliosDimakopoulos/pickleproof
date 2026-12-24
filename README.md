@@ -62,17 +62,18 @@ fails to pickle the exception, so a pickling error arrives instead. "Changed" me
 with a different message or without some of its data; this is only a warning. Classes it could not
 create are listed as "not checked".
 
-The exit code is 1 if a class crashes or cannot be sent, and 2 if the check could not finish. Classes
-that are "not checked" and modules that do not import do not change it; with `--strict` a module that
-does not import gives 2. To start using it in CI on a package that already has some, save them first
-and only new ones will count:
+The exit code is 1 if a class crashes or cannot be sent, and 2 if the check could not finish.
+Classes that are "not checked" and modules that do not import do not change it; with `--strict` a
+module that does not import gives 2, unless a class fails, which gives 1. To start using it in CI on
+a package that already has some, save them first and only new ones will count:
 
     pickleproof mypackage --write-baseline pickleproof.txt
     pickleproof mypackage --baseline pickleproof.txt
 
 `--json FILE` writes everything it found. `classes` has one entry per class, with `cls`, `outcome`
-(`ok`, `crash`, `unsendable`, `changed`, `not checked` or `not confirmed`), `error`, `how` it was
-created and `fix_on`. `failed_imports` has the modules that did not import, with the reason.
+(`ok`, `crash`, `unsendable`, `changed`, `not checked` or `not confirmed`), `error` and, if it could
+be created, `how`. A class that fails also has `fix_on`. `failed_imports` has the modules that did
+not import, with the reason.
 
 ## Checking the errors in your tests
 
@@ -112,8 +113,9 @@ fault that comes from what a real exception holds, such as a connection, a reque
 function. Use the pytest plugin for that, on tests that raise the exception for real.
 
 It reads calls such as `ApiError(message, response=r)` from the package's code, but only where the
-class is certain. It does not follow variables, `cls(...)` or `**options`. A class that breaks only
-when it is called by keyword, without such a call in the package, is listed as a warning.
+class is certain. It does not follow variables, `cls(...)` or `**options`, and it skips files over 2
+MB. A value that is not written out in the call is made up. A class that breaks only when it is
+called by keyword, without such a call in the package, is listed as a warning.
 
 The suggested fix does not change how the class is called. It was tried on the listed classes, not on
 subclasses defined elsewhere. Read it before using it.

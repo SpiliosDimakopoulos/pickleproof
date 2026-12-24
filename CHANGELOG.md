@@ -10,8 +10,8 @@
 - Folders without an `__init__.py` are checked if the package imports something from them.
 - Up to Python 3.12 an exception whose `bool()` is false is reported as changed, because
   `Future.result()` returns None for it, and one whose `bool()` fails as a crash.
-- Arguments annotated as `OSError` or a subclass get one.
-- `--strict` gives exit code 2 if a module does not import.
+- Arguments annotated as `OSError` get one, and those annotated as a subclass mostly do too.
+- `--strict` gives exit code 2 if a module does not import and no class fails.
 - `--baseline` with a file that does not exist is an error. `--write-baseline` says what it saved.
 
 ## 0.1.0
