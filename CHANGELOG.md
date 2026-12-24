@@ -25,8 +25,8 @@
 - "Depends on what it carries" leaves out an optional argument that the package's own calls never pass,
   and names the attribute, not the parameter, of what arrives in `**kwargs`.
 - "Depends on what it carries" also names an exception of the package that is kept in another one, if it
-  fails or keeps an object itself. The report counts the classes where the source does not show what they
-  keep.
+  fails or keeps an object itself, also when the constructor says `msg: str` and the package passes an
+  exception anyway. The report counts the classes where the source does not show what they keep.
 - A value whose class is made anew by a function, such as a lazy text of Django, is no longer a change.
 - `--write-baseline` writes the same bytes on Windows.
 - Dict keys that compare by identity are no longer reported as a change.

@@ -200,6 +200,7 @@ def test_what_an_exception_carries(capsys):
         "PassedOn": {"node": "of type Node"},
         "Loose": {"op": "of type Node"},
         "Cancelled": {"args": "Annotated, an exception that itself keeps an object"},
+        "SaysText": {"args (message)": "Annotated, an exception that itself keeps an object"},
         "Caught": {"inner": "Annotated, an exception that itself keeps an object"},
         "Twice": {"inner": "Cancelled, an exception that itself keeps an object"},
         "NodeError": {"args (node)": "of type Node"},
@@ -215,7 +216,7 @@ def test_what_an_exception_carries(capsys):
         assert row["outcome"] == ("depends" if row["carries"] else "ok"), row
     assert main(["carrypkg", "--no-proof"]) == 0  # a warning, never a failure
     out = capsys.readouterr().out
-    assert "6 fine, 16 depend on what they carry" in out
+    assert "6 fine, 17 depend on what they carry" in out
     assert "Of the fine ones, 3 keep something" in out
     assert "carrypkg.Annotated: node (of type Node)" in out
 

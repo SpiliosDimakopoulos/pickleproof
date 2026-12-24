@@ -420,7 +420,9 @@ def _argument(param, hints, func, passed, read) -> tuple:
     elif isinstance(written, str):
         verdict = by_text(written, sys.modules.get(func.__module__))
     if verdict[0] == PLAIN:
-        return verdict
+        # `msg: str`, but the package raises it with another exception: the call is what happens.
+        given = [v for v in passed or () if isinstance(v[1], AnException)]
+        return worst(given) if given else verdict
     try:
         made = _guess(param, hints, "plain", ())
     except Exception:

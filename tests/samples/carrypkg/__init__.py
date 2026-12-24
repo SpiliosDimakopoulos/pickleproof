@@ -156,7 +156,14 @@ class HoldsFine(Exception):  # an exception that travels
         self.inner = inner
 
 
+class SaysText(Exception):  # the annotation is wrong: a call passes an exception
+    def __init__(self, message: str):
+        super().__init__(message)
+
+
 def recover(error: Annotated):
+    if error.args:
+        raise SaysText(error)
     raise Cancelled(error)
 
 
