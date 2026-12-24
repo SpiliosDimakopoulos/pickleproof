@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import collections.abc as abc
 import datetime
 import enum
@@ -13,7 +14,7 @@ import typing
 import uuid
 
 
-CALLS: dict = {}  # class -> how the package calls it with keywords, filled by the audit
+CALLS: dict = {}  # id of a class -> how the package calls it with keywords, filled by the audit
 
 
 class Unbuilt(Exception):
@@ -166,7 +167,10 @@ def _from_type(tp, name: str, keys):
     if issubclass(base, enum.Enum):
         return next(iter(base), None)
     if issubclass(base, OSError):
-        return OSError(7, "v")
+        try:
+            return base(7, "v")
+        except Exception:
+            return OSError(7, "v")
     if issubclass(base, BaseException):
         return ValueError("v")
     if base is type:
@@ -289,11 +293,13 @@ def _pickles(value) -> bool:
         return False
 
 
-def _attempt(cls, func, params, hints, plan, optional, by_name=(), placed=()):
-    """Call the class. If it raises KeyError for a missing keyword, add that and try again.
+def _value(param, hints, plan, keys):
+    value = _guess(param, hints, plan, keys)
+    return value if _pickles(value) else StandIn(param.name)
 
-    The names in `by_name` are passed as keywords and those in `placed` by position.
-    """
+
+def _attempt(cls, func, params, hints, plan, optional):
+    """Call the class. If it raises KeyError for a missing keyword, add that and try again."""
     takes_kwargs = any(p.kind is p.VAR_KEYWORD for p in params)
     keys: list = []
     while True:
@@ -303,17 +309,9 @@ def _attempt(cls, func, params, hints, plan, optional, by_name=(), placed=()):
                 p.default is not p.empty and p.name not in optional
             ):
                 continue
-            value = _guess(p, hints, plan, keys)
-            if not _pickles(value):
-                value = StandIn(p.name)
-            if (
-                p.kind is p.KEYWORD_ONLY
-                or p.name in by_name
-                or (
-                    p.default is not p.empty
-                    and p.kind is not p.POSITIONAL_ONLY
-                    and p.name not in placed
-                )
+            value = _value(p, hints, plan, keys)
+            if p.kind is p.KEYWORD_ONLY or (
+                p.default is not p.empty and p.kind is not p.POSITIONAL_ONLY
             ):
                 kwargs[p.name] = value
             else:
@@ -322,7 +320,6 @@ def _attempt(cls, func, params, hints, plan, optional, by_name=(), placed=()):
             not args
             and any(p.kind is p.VAR_POSITIONAL for p in params)
             and not (takes_kwargs and keys)
-            and not by_name
         ):
             args = list(_builtin_args(cls))
         try:
@@ -354,44 +351,64 @@ def _hints(func) -> dict:
 
 
 def called(cls: type, how: str):
-    """Build the class as in a call, or return None if that is no other way than those of `_ways`.
+    """Build the class as in a call, or return None if it cannot be called like that.
 
-    `how` is "called N a,b": N arguments by position, then the keywords. "by keyword" passes
-    everything that is required by name.
+    `how` is "called (..., code=404)": the arguments as in the source, with `...` for each value to
+    make up. "by keyword" passes everything that is required by name.
     """
     func, params = _constructor(cls)
     if func is None or params is None:
         return None
-    movable = [p.name for p in params if p.kind is p.POSITIONAL_OR_KEYWORD]
-    needed = [p.name for p in params if p.name in movable and p.default is p.empty]
     if how == "by keyword":
-        by_name, placed, optional = needed, [], []
-    else:
-        _, count, words = how.split(" ")
-        words, order = words.split(","), [p for p in params if p.kind is not p.KEYWORD_ONLY]
-        placed = [p.name for p in order[: int(count)] if p.kind is not p.VAR_POSITIONAL]
-        by_name = [name for name in needed if name in words]
-        given = {*placed, *words}
-        required = {
-            p.name
+        needed = [
+            p
             for p in params
             if p.default is p.empty and p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)
-        }
-        if (
-            len(placed) < int(count)
-            or not required <= given
-            or not given <= {p.name for p in params}
-        ):
-            return None  # a call of another class with this name
-        optional = [name for name in given if name not in required]
-    if not by_name:
+        ]
+        if all(p.kind is not p.POSITIONAL_OR_KEYWORD for p in needed):
+            return None  # no other way than those of `_ways`
+        args = [... for p in needed if p.kind is p.POSITIONAL_ONLY]
+        kwargs = {p.name: ... for p in needed if p.kind is not p.POSITIONAL_ONLY}
+    else:
+        call = ast.parse("f" + how[len("called ") :], mode="eval").body
+        args = [ast.literal_eval(a) for a in call.args]
+        kwargs = {k.arg: ast.literal_eval(k.value) for k in call.keywords}
+    try:
+        inspect.Signature(params).bind(*args, **kwargs)
+    except (TypeError, ValueError):
         return None
+    slots = [p for p in params if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]
+    rest = next((p for p in params if p.kind is p.VAR_POSITIONAL), None)
+    named = {p.name: p for p in params if p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)}
     hints = _hints(func)
     for plan in _PLANS:
-        try:
-            return _attempt(cls, func, params, hints, plan, optional, by_name, placed)
-        except Exception:
-            pass
+        keys: list = []  # that a made-up dict has to have
+        while len(keys) < 20:
+
+            def fill(value, param, plan=plan, keys=keys):
+                return _value(param, hints, plan, keys) if value is ... else value
+
+            try:
+                exc = cls(
+                    *[fill(v, slots[i] if i < len(slots) else rest) for i, v in enumerate(args)],
+                    **{
+                        k: fill(
+                            v, named.get(k) or inspect.Parameter(k, inspect.Parameter.KEYWORD_ONLY)
+                        )
+                        for k, v in kwargs.items()
+                    },
+                )
+                str(exc)
+                return exc
+            except KeyError as err:
+                key = err.args[0] if err.args else None
+                if not isinstance(key, str) or key in keys:
+                    break
+                keys.append(key)
+                if how == "by keyword" and any(p.kind is p.VAR_KEYWORD for p in params):
+                    kwargs.setdefault(key, "v")
+            except Exception:
+                break
     return None
 
 
@@ -404,7 +421,7 @@ def build(cls: type):
             yield way
     except Exception as err:
         error = err
-    for how in CALLS.get(cls, ()):
+    for how in CALLS.get(id(cls), ()):
         exc = called(cls, how)
         if exc is not None:
             count += 1

@@ -189,7 +189,8 @@ class Watcher:
 
     def _faults(self):
         path = self.config.getini("pickleproof_baseline")
-        known = read_baseline(os.path.join(self.root, path)) if path else set()
+        path = os.path.join(self.root, path) if path else ""
+        known = read_baseline(path) if os.path.isfile(path) else set()
         return [
             f
             for f in self.found.values()
@@ -203,7 +204,8 @@ class Watcher:
         target = self.config.getoption("--pickleproof-write-baseline")
         if target:
             # Classes that this run did not see, for example because of -k, stay in the file.
-            unseen = {k for k in read_baseline(target) if k.partition(" ")[0] not in self.checked}
+            old = read_baseline(target) if os.path.isfile(target) else ()
+            unseen = {k for k in old if k.partition(" ")[0] not in self.checked}
             write_baseline(
                 target,
                 unseen

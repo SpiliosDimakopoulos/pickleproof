@@ -92,15 +92,15 @@ def survives(cls: type) -> bool:
 
 def harmed(target: type, healthy: list, cache: dict) -> str:
     """A healthy subclass that the fix on `target` would break, or an empty string."""
-    if target not in cache:
+    if id(target) not in cache:
         undo = apply(target)
         try:
-            cache[target] = next(
+            cache[id(target)] = next(
                 (c.__qualname__ for c in healthy if issubclass(c, target) and not survives(c)), ""
             )
         finally:
             undo()
-    return cache[target]
+    return cache[id(target)]
 
 
 def find_fix(cls: type, package: str, healthy: list = (), cache: dict | None = None) -> dict:
