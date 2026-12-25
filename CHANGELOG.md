@@ -42,6 +42,8 @@
   One that patches `logging.disable` no longer ends the run with an internal error.
 - An exception that follows its argument from parent to parent no longer hangs the command. The object
   made up for that argument had a parent without end, which also ate memory (`tensorboard`).
+- New warning for modules that only the main thread can import. A pool unpickles in another thread, so it
+  breaks on their exceptions if the parent has not imported the module before.
 
 ## 0.1.0
 

@@ -1,6 +1,7 @@
 import json
 import os
 import sys
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -320,3 +321,70 @@ def test_the_extra_that_brings_a_missing_library(monkeypatch):
     if sys.version_info < (3, 10):  # it has no list of its own modules
         assert libraries.pop("json") is None
     assert libraries == {"py_parsing": "glue", "docker": "all", "other": None}
+
+
+def test_a_module_that_only_the_main_thread_can_import(tmp_path, monkeypatch, capsys):
+    """pex: the pool unpickles in a thread, and there the module of the exception refuses to load."""
+    modules = ["threadpkg", *(f"threadpkg.{m}" for m in ("guarded", "later", "twice", "waits"))]
+    found, cut = _run.only_in_main(modules, silence=6)
+    assert cut is None
+    assert set(found) == {*modules[1:]}
+    assert found["threadpkg.later"] == "RuntimeError: must be initialized from the main thread"
+    assert "hung" in found["threadpkg.waits"]
+
+    whole = _run.only_in_main
+
+    def short(modules, timeout, silence, stop):
+        assert 15 <= silence <= 60
+        return whole(modules, timeout, 6, stop)
+
+    monkeypatch.setattr(_run, "only_in_main", short)
+    data = tmp_path / "out.json"
+    assert main(["threadpkg", "--json", str(data)]) == 0
+    out = capsys.readouterr().out
+    assert "5 fine" in out and "threadpkg.guarded (1 class): RuntimeError" in out
+    assert json.loads(data.read_text())["main_thread_only"] == found
+    assert main(["threadpkg", "--no-proof"]) == 0
+    assert "main thread" not in capsys.readouterr().out
+
+
+def test_a_module_that_fails_in_every_thread_is_not_named():
+    assert _run.only_in_main(["badpkg", "badpkg.broken"]) == ({}, None)
+
+
+def test_a_cut_keeps_the_modules_that_refused_before():
+    found, cut = _run.only_in_main(["threadpkg.guarded", "threadpkg.waits"], timeout=5)
+    assert found == {"threadpkg.guarded": "RuntimeError: must be initialized from the main thread"}
+    assert cut == "threadpkg.waits"
+
+
+def test_more_modules_than_a_command_line_holds():
+    assert _run.only_in_main([f"threadpkg.none{i:0100}" for i in range(600)]) == ({}, None)
+
+
+def test_an_interrupt_does_not_wait_for_the_other_imports(monkeypatch):
+    interrupted, whole = [], _run.only_in_main
+
+    def interrupt(*args, **more):
+        time.sleep(3)
+        interrupted.append(time.monotonic())
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(_run, "prove", interrupt)
+    monkeypatch.setattr(
+        _run, "only_in_main", lambda modules, timeout, silence, stop: whole(modules, timeout, 60, stop)
+    )
+    with pytest.raises(KeyboardInterrupt):
+        main(["threadpkg"])
+    assert time.monotonic() - interrupted[0] < 30  # the module that waits would take 60
+
+
+def test_the_real_pool_breaks_until_the_parent_has_the_module():
+    from pickleproof._prove import in_executor
+
+    job = "threadpkg.guarded.Refused", "threadpkg.guarded", "required"
+    sys.modules.pop("threadpkg.guarded", None)
+    assert in_executor(*job) == "breaks the pool"
+    import threadpkg.guarded  # noqa: F401
+
+    assert in_executor(*job) == "arrives"

@@ -65,8 +65,8 @@ def _memory(pid: int) -> int:
         return 0
 
 
-def _lines(process, silence: float, deadline: float):
-    """Yield the child's JSON lines until it ends, goes silent, eats memory or runs out of time."""
+def _lines(process, silence: float, deadline: float, stop=None):
+    """Yield the child's JSON lines until it ends, goes silent, eats memory, runs out of time or `stop`."""
     lines: queue.Queue = queue.Queue()
 
     def read():
@@ -77,6 +77,8 @@ def _lines(process, silence: float, deadline: float):
     threading.Thread(target=read, daemon=True).start()
     heard, before = time.monotonic(), _memory(process.pid)
     while True:
+        if stop and stop.is_set():
+            return
         left = min(heard + silence, deadline) - time.monotonic()
         try:
             line = lines.get(timeout=max(0.1, min(0.5, left)))
@@ -193,3 +195,51 @@ def prove(classes: list, jobs: int = 3, mp_pool: bool = False, timeout: float = 
     found = {row["cls"]: row for row in _lines(child, timeout, deadline)}
     _kill(child)
     return found
+
+
+def _refused(modules: list, thread: bool, silence: float, deadline: float, stop) -> tuple:
+    """Import them in a new child: {module: why it failed}, and the one it stopped at or None."""
+    failed, last, done = {}, modules[0], False
+    folder = tempfile.mkdtemp()
+    child = _spawn("pickleproof._threads", stdin=subprocess.PIPE, cwd=folder)
+    try:
+        child.stdin.write(json.dumps({"modules": modules, "thread": thread}))
+        child.stdin.close()
+    except OSError:
+        pass  # it has died, and says nothing below
+    for event in _lines(child, silence, deadline, stop):
+        if event["event"] == "import":
+            last = event["module"]
+        elif event["event"] == "failed":
+            failed[event["module"]] = event["why"]
+        else:
+            done = True
+    _kill(child)
+    shutil.rmtree(folder, ignore_errors=True)
+    return failed, None if done else last
+
+
+def only_in_main(modules: list, timeout: float = 240, silence: float = 60, stop=None) -> tuple:
+    """The modules that only the main thread can import, {module: why}, and the first not tried.
+
+    All of them have been imported in a main thread before. One that hangs in another thread counts too.
+    The event `stop` ends it early.
+    """
+    deadline = time.monotonic() + timeout
+    refused, hung, todo, cut = {}, {}, list(modules), None
+    while todo:
+        failed, last = _refused(todo, True, silence, deadline, stop)
+        refused.update(failed)
+        if last is None:
+            break
+        if len(hung) >= 3 or time.monotonic() >= deadline or (stop and stop.is_set()):
+            cut = last
+            break
+        hung[last] = "hung, took the memory or killed the interpreter"
+        todo = todo[todo.index(last) + 1 :]
+    if refused and not (stop and stop.is_set()):
+        # What fails in the main thread as well has another reason. A new process, because a module that
+        # fails can leave something behind.
+        for module in _refused(list(refused), False, silence, deadline, stop)[0]:
+            del refused[module]
+    return {**refused, **hung}, cut
