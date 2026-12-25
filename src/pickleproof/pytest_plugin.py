@@ -437,23 +437,23 @@ def _is_project(folder: str) -> bool:
 def _project_folder(root: str, start: str) -> str:
     """The folder of the project, which is above pytest's root if that has only the tests.
 
-    It goes up from a folder named after tests, or as far as the folder where pytest was started.
+    It goes up from a folder named after tests, or as far as the folder where pytest was started,
+    and never out of a repository.
     """
     start = os.path.join(os.path.normcase(os.path.realpath(start)), "")
-    folder = root
+    folder, without_file = root, root
     while not _is_project(folder):
         above = os.path.dirname(folder)
-        if above == os.path.dirname(above):  # the whole disk is no project
-            break
+        whole_disk = above == os.path.dirname(above)
+        if whole_disk or os.path.exists(os.path.join(folder, ".git")):
+            return without_file
         started = os.path.join(os.path.normcase(os.path.realpath(above)), "").startswith(start)
         if not (started or _named_after_tests(folder)):
-            break
+            return without_file
+        if folder == root and started and _named_after_tests(root):
+            without_file = above  # if no folder has the file of a project
         folder = above
-    else:
-        return folder
-    above = os.path.dirname(root)
-    alone = not _named_after_tests(root) or above == os.path.dirname(above)
-    return root if alone else above
+    return folder
 
 
 def _named_after_tests(folder: str) -> bool:

@@ -352,6 +352,15 @@ def test_which_folder_is_the_project(tmp_path):
     assert folder("two", "two") == "two"
     assert folder("two/tests/unit", "two/tests/unit") == os.path.join("two", "tests", "unit")
     assert folder("two", ".") == "."
+    # A repository can be named after tests itself.
+    alone = tmp_path / "three" / "test"
+    (alone / "tests").mkdir(parents=True)
+    assert folder("three/test", "three/test") == os.path.join("three", "test")
+    (tmp_path / "three" / "setup.py").write_text("")
+    assert folder("three/test", "three/test") == "three"
+    (alone / ".git").mkdir()
+    assert folder("three/test", "three/test") == os.path.join("three", "test")
+    assert folder("three/test/tests", "three/test") == os.path.join("three", "test")
     # Tests with a project file of their own are a project.
     (two / "tests" / "pyproject.toml").write_text(PROJECT)
     assert folder("two/tests", "two") == os.path.join("two", "tests")
