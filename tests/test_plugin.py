@@ -4,6 +4,8 @@ import textwrap
 
 import pytest
 
+from pickleproof.pytest_plugin import _project_folder
+
 LIB = """
 import logging
 
@@ -287,6 +289,81 @@ def test_a_root_behind_a_link(pytester, monkeypatch):
             result = pytester.runpytest_subprocess("--pickleproof=fail", str(where))
             result.stdout.fnmatch_lines(["lib.Broken breaks a process pool: TypeError: *token*"])
             assert result.ret == 1
+
+
+PROJECT = '[project]\nname = "app"\nversion = "1"\n'
+
+
+@pytest.mark.parametrize(
+    "ini, project, start",
+    [
+        ("tests/pytest.ini", {"pyproject.toml": PROJECT}, "."),
+        ("tests/pytest.ini", {"pyproject.toml": PROJECT}, "tests"),
+        ("tests/pytest.ini", {"setup.cfg": "[metadata]\nname = app\n"}, "tests"),
+        ("tests/pytest.ini", {}, "."),
+        ("tests/unit/pytest.ini", {"setup.py": ""}, "."),
+        ("checks/pytest.ini", {"setup.py": ""}, "."),
+        ("tests/pyproject.toml", {"pyproject.toml": PROJECT}, "."),
+        ("pytest.ini", {}, "."),
+    ],
+)
+def test_the_project_is_above_a_root_of_tests(pytester, monkeypatch, ini, project, start):
+    home = pytester.mkdir("home")
+    tests = (home / ini).parent if "/" in ini else home / "tests"
+    (home / "src").mkdir()
+    tests.mkdir(parents=True)
+    (home / ini).write_text("[tool.other]\n" if ini.endswith("toml") else "[pytest]\n")
+    for name, text in project.items():
+        (home / name).write_text(text)
+    (home / "src" / "lib.py").write_text(LIB)
+    (tests / "test_help.py").write_text(LIB)
+    (tests / "test_suite.py").write_text(
+        SUITE
+        + FORMS["with"]
+        + "\ndef test_b():\n    import test_help\n"
+        + "    with raises(test_help.Broken): raise test_help.Broken('', token=1)\n"
+    )
+    monkeypatch.setenv("PYTHONPATH", str(home / "src"), prepend=os.pathsep)
+    monkeypatch.chdir(home / start)
+    suite = os.path.relpath(tests / "test_suite.py")
+    result = pytester.runpytest_subprocess("--pickleproof=fail", suite)
+    result.stdout.fnmatch_lines([f"rootdir: *{os.path.normpath(ini).rpartition(os.sep)[0]}*"])
+    result.stdout.fnmatch_lines(
+        ["lib.Broken breaks a process pool: TypeError: *token*", "Exception classes checked: 1."]
+    )
+    assert result.ret == 1
+
+
+def test_which_folder_is_the_project(tmp_path):
+    def folder(root, start):
+        return os.path.relpath(
+            _project_folder(str(tmp_path / root), str(tmp_path / start)), tmp_path
+        )
+
+    one, two = tmp_path / "one", tmp_path / "two"
+    for path in (one / "tests", two / "tests" / "unit"):
+        path.mkdir(parents=True)
+    (one / "setup.py").write_text("")
+    # Of several projects in one repository only that of the tests.
+    assert folder("one/tests", ".") == folder("one/tests", "one/tests") == "one"
+    assert folder("one", ".") == "one"
+    # Not above the start, unless the folder is named after tests.
+    (tmp_path / "setup.py").write_text("")
+    assert folder("two", "two") == "two"
+    assert folder("two/tests/unit", "two/tests/unit") == os.path.join("two", "tests", "unit")
+    assert folder("two", ".") == "."
+    # A repository can be named after tests itself.
+    alone = tmp_path / "three" / "test"
+    (alone / "tests").mkdir(parents=True)
+    assert folder("three/test", "three/test") == os.path.join("three", "test")
+    (tmp_path / "three" / "setup.py").write_text("")
+    assert folder("three/test", "three/test") == "three"
+    (alone / ".git").mkdir()
+    assert folder("three/test", "three/test") == os.path.join("three", "test")
+    assert folder("three/test/tests", "three/test") == os.path.join("three", "test")
+    # Tests with a project file of their own are a project.
+    (two / "tests" / "pyproject.toml").write_text(PROJECT)
+    assert folder("two/tests", "two") == os.path.join("two", "tests")
 
 
 @pytest.mark.parametrize("args", [(), ("-n1",)])
