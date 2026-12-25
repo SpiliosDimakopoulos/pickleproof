@@ -388,3 +388,36 @@ def test_the_real_pool_breaks_until_the_parent_has_the_module():
     import threadpkg.guarded  # noqa: F401
 
     assert in_executor(*job) == "arrives"
+
+
+def test_a_class_with_the_name_of_another_is_told_apart(capsys, tmp_path):
+    assert main(["namepkg", "--json", str(tmp_path / "found.json")]) == 1
+    result = json.loads((tmp_path / "found.json").read_text("utf-8"))
+    rows = {row["cls"]: row for row in result["classes"]}
+    assert {name: row["outcome"] for name, row in rows.items()} == {
+        "namepkg.Public": "ok",
+        "namepkg.errors._Back": "ok",
+        "namepkg.errors._Private": "unsendable",
+        "namepkg.errors.Elsewhere": "unsendable",
+        "namepkg.errors.make.<locals>.Made": "unsendable",
+        "namepkg.errors.Second": "unsendable",
+    }  # fmt: skip
+    proofs = {row["proof"] for row in rows.values() if row.get("proof")}
+    assert proofs and proofs <= {"arrives as PicklingError", "arrives as AttributeError"}  # by the version of Python
+    private = rows["namepkg.errors._Private"]
+    assert private["calls_itself"] == "namepkg.Public"
+    assert private["key"].startswith("namepkg.errors._Private unsendable ")
+    assert rows["namepkg.errors.Elsewhere"]["found_as"] == "namepkg.errors._Renamed"
+    assert "found_as" not in rows["namepkg.Public"]
+    out = capsys.readouterr().out
+    assert "namepkg.errors._Private (it calls itself namepkg.Public)" in out
+    assert "namepkg.errors.Elsewhere (found as namepkg.errors._Renamed)" in out
+
+
+def test_the_proof_takes_the_class_and_not_its_name():
+    rows = {row["cls"]: row for row in _run.audit("namepkg")["classes"]}
+    chosen = [rows["namepkg.Public"], rows["namepkg.errors._Back"]]
+    assert {k: v["proof"] for k, v in _run.prove(chosen).items()} == {
+        "namepkg.Public": "arrives",
+        "namepkg.errors._Back": "arrives",
+    }

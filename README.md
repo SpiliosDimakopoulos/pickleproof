@@ -84,7 +84,8 @@ The exit code is also 2 if the check could not finish. A module that does not im
 
 `--json FILE` writes everything it found. `classes` has one entry per class, with `cls`, `outcome`
 (`ok`, `depends`, `crash`, `unsendable`, `replaced`, `changed`, `not checked` or `not confirmed`), `error` and,
-if it could be created, `how`. A class that fails also has `fix_on`. `carries` names what the class
+if it could be created, `how`. A class that fails also has `fix_on`. If the name of a class leads to
+another class or to nothing, `found_as` is where it is, and `calls_itself` the name it gives if `cls` is not that. `carries` names what the class
 keeps, and `unsure` the attributes for which nothing in the source shows the type; the printed
 report only counts them, and `--all` lists them. `failed_imports` has the modules that did not import,
 `left_out` those that were not tried and `main_thread_only` those that only the main thread can import,

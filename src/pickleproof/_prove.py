@@ -45,6 +45,16 @@ def throw(key: str, module: str, how: str) -> None:
     raise instance(find_class(key, module), how)
 
 
+def _is(err: BaseException, key: str, module: str) -> bool:
+    """By its exact class. The name of a class that is not found by its name says nothing."""
+    if f"{type(err).__module__}.{type(err).__qualname__}" == key:
+        return True
+    try:
+        return module in sys.modules and type(err) is find_class(key, module)
+    except Exception:
+        return False
+
+
 def _kill(pool: cf.ProcessPoolExecutor) -> None:
     for process in list((getattr(pool, "_processes", None) or {}).values()):
         process.kill()
@@ -64,8 +74,7 @@ def in_executor(key: str, module: str, how: str, fix_on: tuple | None = None) ->
             pool.submit(throw, key, module, how).result(_ONCE)
             return "is dropped: the caller gets None"
         except BaseException as err:
-            got = f"{type(err).__module__}.{type(err).__qualname__}"
-            if got != key:  # by its exact class: a package may have a subclass of these two
+            if not _is(err, key, module):  # a package may have a subclass of these two
                 if type(err) is cf.process.BrokenProcessPool:
                     return "breaks the pool"
                 if type(err) in (cf.TimeoutError, TimeoutError):
@@ -107,11 +116,12 @@ def main() -> None:
     os.dup2(null, 2)
 
     def one(job: dict) -> dict:
-        args = job["cls"], job["module"], job["how"]
+        name = job.get("found_as") or job["cls"]
+        args = name, job["module"], job["how"]
         started = time.monotonic()
         if job.get("behind"):  # pickle would import it here, and take the failure for its own
             try:
-                find_class(job["cls"], job["module"])
+                find_class(name, job["module"])
             except BaseException as err:
                 return {"cls": job["cls"], "proof": f"not proven: {type(err).__name__} on import"}
         found = {"cls": job["cls"], "proof": in_executor(*args)}

@@ -44,6 +44,8 @@
   made up for that argument had a parent without end, which also ate memory (`tensorboard`).
 - New warning for modules that only the main thread can import. A pool unpickles in another thread, so it
   breaks on their exceptions if the parent has not imported the module before.
+- Two classes that go by the same name are told apart. Before, only one of them was checked, and the proof
+  in a real pool could raise the other one (`reductoai`). The report says where such a class is.
 
 ## 0.1.0
 

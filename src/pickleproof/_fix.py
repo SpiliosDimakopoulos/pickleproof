@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ._build import build, called
-from ._check import OK, check
+from ._check import OK, check, class_name
 
 SNIPPET = """\
 def _rebuild(cls, args, state):
@@ -103,8 +103,14 @@ def harmed(target: type, healthy: list, cache: dict) -> str:
     return cache[id(target)]
 
 
-def find_fix(cls: type, package: str, healthy: list = (), cache: dict | None = None) -> dict:
-    """The class to put the fix on, or the reason why there is none."""
+def find_fix(
+    cls: type, package: str, healthy: list = (), cache: dict | None = None, names: dict | None = None
+) -> dict:
+    """The class to put the fix on, or the reason why there is none.
+
+    `names` has by id where a class is, if its own name does not lead to it.
+    """
+    names = names or {}
     cache = {} if cache is None else cache
     why = ""
     owner = next((k for k in cls.__mro__ if "__setattr__" in vars(k)), None)
@@ -117,7 +123,8 @@ def find_fix(cls: type, package: str, healthy: list = (), cache: dict | None = N
         undo = apply(owner, "setattr")
         try:
             if survives(cls):
-                return {"fix_on": f"{owner.__module__}.{owner.__qualname__}", "fix_kind": "setattr"}
+                on = names.get(id(owner)) or class_name(owner)
+                return {"fix_on": on, "fix_kind": "setattr"}
         finally:
             undo()
     for target in package_bases(cls, package):
@@ -139,6 +146,6 @@ def find_fix(cls: type, package: str, healthy: list = (), cache: dict | None = N
             if victim:
                 why = f"on {target.__qualname__} it would harm {victim}"
                 continue
-            return {"fix_on": f"{target.__module__}.{target.__qualname__}"}
+            return {"fix_on": names.get(id(target)) or class_name(target)}
         why = f"{bad[0].outcome}: {bad[0].error or ', '.join(bad[0].changes)}"[:200]
     return {"fix_on": None, "why": why}
