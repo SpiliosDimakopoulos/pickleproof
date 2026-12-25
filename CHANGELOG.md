@@ -18,6 +18,7 @@
   an object that may not pickle, such as a request or a callback. The attribute is named.
 - The pytest plugin keeps a copy of an exception without its traceback until the end of the test, and
   builtin exceptions not at all. Before, a test that expects an object to be freed could fail.
+- When a check itself fails, the pytest plugin says so instead of leaving the class out.
 - From Python 3.12 the plugin also sees exceptions that the tests catch with `except` or a helper.
 - New answer "arrives as another class": pickling turned the exception into another one, so an `except`
   for it in the parent misses it. It is a failure, exit code 1; before, it was a "changed" warning.

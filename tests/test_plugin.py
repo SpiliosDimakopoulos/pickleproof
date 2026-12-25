@@ -408,6 +408,27 @@ def test_one_line_when_clean_and_silent_when_off(run, pytester):
     assert "lib.Broken" not in pytester.runpytest_subprocess().stdout.str()
 
 
+@pytest.mark.parametrize("args", [(), ("-n1", "-p", "xdist")], ids=["alone", "xdist"])
+def test_says_when_the_check_itself_fails(run, pytester, args):
+    """An error of the plugin does not reach the test, but nobody may take it for "nothing found"."""
+    if args:
+        pytest.importorskip("xdist")
+    pytester.makeconftest(
+        """
+        import pickleproof.pytest_plugin as plugin
+        def check(exc): raise RuntimeError("secret")
+        plugin.check = check
+        """
+    )
+    result = run(FORMS["with"], "--pickleproof=fail", *args)
+    result.assert_outcomes(passed=1)
+    result.stdout.fnmatch_lines(["*pickleproof itself failed on lib.Broken: RuntimeError"])
+    assert result.ret == 0
+    assert "secret" not in result.stdout.str()
+    assert "nothing to report" not in result.stdout.str()
+    assert "0 exceptions checked" not in result.stdout.str()
+
+
 def test_patches_are_undone(run):
     before = pytest.raises
     exits = [vars(c).get("__exit__") for c in _contexts()]

@@ -92,6 +92,7 @@ class Watcher:
         self.files: dict = {}  # file name -> whether it belongs to the tests
         self.found: dict = {}  # on the controller: key -> finding
         self.checked: set = set()
+        self.failed: dict = {}  # class -> name of an error in the check itself
         self.elsewhere: dict = {}  # class -> its file, which may be the project's behind a link
         self.undo: list = []
         self._patch()
@@ -280,13 +281,16 @@ class Watcher:
             for exc in caught:
                 try:
                     findings.append(self._finding(exc))
-                except (Exception, SystemExit):  # must not affect the test
-                    pass
+                except (Exception, SystemExit) as err:  # must not affect the test
+                    findings.append({"cls": class_name(type(exc)), "failed": type(err).__name__})
         if any(findings):
             outcome.get_result().pickleproof = [f for f in findings if f]
 
     def pytest_runtest_logreport(self, report):
         for finding in getattr(report, "pickleproof", ()):
+            if "failed" in finding:
+                self.failed.setdefault(finding["cls"], finding["failed"])
+                continue
             self.checked.add(finding["cls"])
             if finding["file"]:
                 self.elsewhere[finding["cls"]] = finding["file"]
@@ -338,11 +342,16 @@ class Watcher:
             }
         )
         write = terminalreporter.write_line
+        for name, error in sorted(self.failed.items()):
+            write(f"pickleproof itself failed on {name}: {error}")
+        if self.failed and not self.checked:
+            return
         if not self.checked:
             write(f"pickleproof: 0 exceptions checked. {_ZERO}")
             return
         if not (faults or changed or others):
-            write(f"pickleproof: {len(self.checked)} exception classes checked, nothing to report.")
+            rest = "." if self.failed else ", nothing to report."
+            write(f"pickleproof: {len(self.checked)} exception classes checked{rest}")
             return
         terminalreporter.section("pickleproof")
         for finding in sorted(faults, key=lambda f: f["key"]):
