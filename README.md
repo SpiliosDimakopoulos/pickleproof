@@ -74,6 +74,11 @@ the class uses the argument, or what the package's own code passes to it or sets
 the package that fails or keeps an object itself counts as such an object. A test that raises the
 exception for real gives the answer, with the pytest plugin below.
 
+Some modules can only be imported in the main thread, for example because they install a signal handler.
+A pool unpickles in a thread of its own. If the parent has not imported such a module by then, the pool
+breaks or hangs, even for an exception that is fine. The command lists these modules as a warning; import
+them in the parent before you start the pool. With `--no-proof` they are not looked for.
+
 The exit code is also 2 if the check could not finish. A module that does not import only counts with
 `--strict`, which then gives 2. If a class fails as well, it is 1.
 
@@ -81,8 +86,9 @@ The exit code is also 2 if the check could not finish. A module that does not im
 (`ok`, `depends`, `crash`, `unsendable`, `replaced`, `changed`, `not checked` or `not confirmed`), `error` and,
 if it could be created, `how`. A class that fails also has `fix_on`. `carries` names what the class
 keeps, and `unsure` the attributes for which nothing in the source shows the type; the printed
-report only counts them, and `--all` lists them. `failed_imports` has the modules that did not import and
-`left_out` those that were not tried, each with the reason.
+report only counts them, and `--all` lists them. `failed_imports` has the modules that did not import,
+`left_out` those that were not tried and `main_thread_only` those that only the main thread can import,
+each with the reason.
 
 ## In CI
 

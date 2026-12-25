@@ -8,6 +8,7 @@ import re
 import sys
 import textwrap
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from importlib import metadata
 from pathlib import Path
 
@@ -220,6 +221,20 @@ def report(result: dict, known: set, show_all: bool) -> list:
         [row["cls"] for row in result["classes"] if row.get("by_keyword")],
         None if show_all else 10,
     )
+    inside = Counter(row.get("module") for row in result["classes"])
+    _print_list(
+        "Only the main thread can import these (warning). A pool unpickles in another thread, so it breaks "
+        "or hangs unless the parent has imported them before:",
+        [
+            f"{module} ({_count(inside[module], 'class', 'es')}): {why}"
+            for module, why in sorted(result.get("main_thread_only", {}).items())
+        ],
+        None if show_all else 10,
+    )
+    if result.get("threads_cut_at"):
+        print(
+            f"\nNot every module was tried outside the main thread, first {result['threads_cut_at']}"
+        )
     _print_list(
         "Not checked:",
         [f"{row['cls']}: {row['error']}" for row in rows["not checked"]],
@@ -279,7 +294,12 @@ def main(argv=None) -> int:
     if not options.no_proof:
         faults = [r for r in result["classes"] if r["outcome"] in FAULTS and r["key"] not in known]
         chosen = _representatives(faults)
-        proofs = _run.prove(chosen, mp_pool=options.mp_pool)
+        classes = [r for r in result["classes"] if r.get("module") and not r.get("behind")]
+        modules = sorted({row["module"] for row in classes})
+        with ThreadPoolExecutor(1) as beside:
+            threads = beside.submit(_run.only_in_main, modules, options.timeout)
+            proofs = _run.prove(chosen, mp_pool=options.mp_pool)
+            result["main_thread_only"], result["threads_cut_at"] = threads.result()
         for row in chosen:
             row.update(proofs.get(row["cls"], {"proof": "not proven: out of time"}))
             if row["proof"] == "arrives":

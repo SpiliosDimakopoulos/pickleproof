@@ -193,3 +193,32 @@ def prove(classes: list, jobs: int = 3, mp_pool: bool = False, timeout: float = 
     found = {row["cls"]: row for row in _lines(child, timeout, deadline)}
     _kill(child)
     return found
+
+
+def only_in_main(modules: list, timeout: float = 240, silence: float = 60) -> tuple:
+    """The modules that only the main thread can import, {module: why}, and the first not tried.
+
+    All of them have been imported in a main thread before. One that hangs in another thread counts too.
+    """
+    deadline = time.monotonic() + timeout
+    hung: dict = {}
+    while True:
+        todo = [module for module in modules if module not in hung]
+        refused, last, again, done = {}, None, False, False
+        folder = tempfile.mkdtemp()
+        child = _spawn("pickleproof._threads", json.dumps({"modules": todo}), cwd=folder)
+        for event in _lines(child, silence, deadline):
+            kind = event["event"]
+            if kind == "refused":
+                refused[event["module"]] = event["why"]
+            elif kind == "done":
+                done = True
+            else:
+                last, again = event["module"], kind == "again"
+        _kill(child)
+        shutil.rmtree(folder, ignore_errors=True)
+        if done:
+            return {**refused, **hung}, None
+        if last is None or again or len(hung) >= 3 or time.monotonic() >= deadline:
+            return {**refused, **hung}, last or (todo or [None])[0]
+        hung[last] = "hung, took the memory or killed the interpreter"
