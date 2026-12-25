@@ -20,27 +20,58 @@ class Unbuilt(Exception):
     pass
 
 
+class Endless(Exception):
+    pass
+
+
+_DEEPEST = 20  # a made-up object in a made-up object in ...
+_MOST = 10_000  # answers of made-up objects while one exception is made
+_answers = None  # how many it were, None if no exception is being made
+
+
+def _make(cls, /, *args, **kwargs):
+    """The exception, after its text was asked for. A loop over a made-up object ends in Endless."""
+    global _answers
+    _answers = 0
+    try:
+        exc = cls(*args, **kwargs)
+        str(exc)
+        return exc
+    finally:
+        _answers = None
+
+
 class StandIn:
     """Stands for a response, a node or another object: has any attribute and can be pickled."""
 
-    def __init__(self, name="v"):
-        self.__dict__["_name"] = name
+    def __init__(self, name="v", deep=0):
+        self.__dict__.update(_name=name, _deep=deep)
 
     def __reduce__(self):
-        return StandIn, (self.__dict__.get("_name", "v"),)
+        return StandIn, (self.__dict__.get("_name", "v"), self.__dict__.get("_deep", 0))
+
+    def _answer(self, name):
+        """What is found in it. The last one holds None, so that `while op: op = op.parent` ends."""
+        global _answers
+        if _answers is not None:
+            _answers += 1
+            if _answers > _MOST:
+                raise Endless("a loop over a made-up object does not end")
+        deep = self.__dict__.get("_deep", 0) + 1
+        return StandIn(name, deep) if deep <= _DEEPEST else None
 
     def __getattr__(self, name):
         if name.startswith("__"):
             raise AttributeError(name)
-        return StandIn(name)
+        return self._answer(name)
 
     def __call__(self, *args, **kwargs):
-        return StandIn("v")
+        return self._answer("v")
 
     def __getitem__(self, key):
         if isinstance(key, int) and key > 0:
             raise IndexError(key)
-        return StandIn("v")
+        return self._answer("v")
 
     def __iter__(self):
         return iter(())
@@ -331,9 +362,7 @@ def _attempt(cls, func, params, hints, plan, optional, given=None):
             named = {p.name for p in params}
             kwargs.update({k: v for k, v in given.items() if k not in named})
         try:
-            exc = cls(*args, **kwargs)
-            str(exc)
-            return exc
+            return _make(cls, *args, **kwargs)
         except KeyError as err:
             key = err.args[0] if err.args else None
             if not isinstance(key, str) or key in keys or len(keys) > 20:
@@ -401,7 +430,8 @@ def called(cls: type, how: str):
                 return ast.literal_eval(value) if isinstance(value, ast.AST) else value
 
             try:
-                exc = cls(
+                return _make(
+                    cls,
                     *[fill(v, slots[i] if i < len(slots) else rest) for i, v in enumerate(args)],
                     **{
                         k: fill(
@@ -410,8 +440,6 @@ def called(cls: type, how: str):
                         for k, v in kwargs.items()
                     },
                 )
-                str(exc)
-                return exc
             except KeyError as err:
                 key = err.args[0] if err.args else None
                 if not isinstance(key, str) or key in keys:
@@ -449,8 +477,7 @@ def _ways(cls: type):
         for count in (1, 0, 2, 3, 4, 5, 6):
             for value in ("v", 7, StandIn()):
                 try:
-                    exc = cls(*[value] * count)
-                    str(exc)
+                    exc = _make(cls, *[value] * count)
                 except Exception as err:
                     last = err
                     continue
@@ -501,8 +528,7 @@ def _ways(cls: type):
             ("v", 7),
         ):  # a parent class wants more than one
             try:
-                first = cls(*args)
-                str(first)
+                first = _make(cls, *args)
             except Exception:
                 first = None
                 continue
