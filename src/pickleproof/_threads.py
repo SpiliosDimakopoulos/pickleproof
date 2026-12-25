@@ -1,4 +1,7 @@
-"""Child process: imports modules outside the main thread, as a process pool does when it unpickles."""
+"""Child process: imports modules outside the main thread, as a process pool does when it unpickles.
+
+With `thread` false it imports them in the main thread, to compare.
+"""
 
 from __future__ import annotations
 
@@ -20,7 +23,7 @@ def why_not(module: str) -> str:
 
 
 def main() -> None:
-    options = json.loads(sys.argv[1])
+    options = json.load(sys.stdin)
     out = os.fdopen(os.dup(1), "w", encoding="utf-8")
     null = os.open(os.devnull, os.O_WRONLY)
     os.dup2(null, 1)
@@ -31,18 +34,19 @@ def main() -> None:
         out.write(json.dumps(event) + "\n")
         out.flush()
 
-    refused: dict = {}
+    def load(module: str) -> None:
+        why = why_not(module)
+        if why:
+            say(event="failed", module=module, why=why)
+
     for module in options["modules"]:
         say(event="import", module=module)
-        thread = threading.Thread(target=lambda name=module: refused.update({name: why_not(name)}))
-        thread.start()
-        thread.join()
-    # Only now: what the main thread has imported would be there for the threads as well.
-    for module, why in refused.items():
-        if why:
-            say(event="again", module=module)
-            if not why_not(module):
-                say(event="refused", module=module, why=why)
+        if options["thread"]:
+            thread = threading.Thread(target=load, args=(module,))
+            thread.start()
+            thread.join()
+        else:
+            load(module)
     say(event="done")
     out.flush()
     os._exit(0)  # do not wait for threads the package started

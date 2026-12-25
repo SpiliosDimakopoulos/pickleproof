@@ -7,6 +7,7 @@ import json
 import re
 import sys
 import textwrap
+import threading
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from importlib import metadata
@@ -266,7 +267,8 @@ def main(argv=None) -> int:
         "--timeout",
         type=float,
         default=240,
-        help="seconds for the import and the checks (default 240)",
+        help="seconds for the import and the checks, and at most as many again for the imports "
+        "outside the main thread (default 240)",
     )
     parser.add_argument(
         "--no-proof", action="store_true", help="do not raise the exceptions in a real pool"
@@ -296,10 +298,16 @@ def main(argv=None) -> int:
         chosen = _representatives(faults)
         classes = [r for r in result["classes"] if r.get("module") and not r.get("behind")]
         modules = sorted({row["module"] for row in classes})
+        stop = threading.Event()
         with ThreadPoolExecutor(1) as beside:
-            threads = beside.submit(_run.only_in_main, modules, options.timeout)
-            proofs = _run.prove(chosen, mp_pool=options.mp_pool)
-            result["main_thread_only"], result["threads_cut_at"] = threads.result()
+            # An import that needs far longer than the whole check did hangs.
+            silence = min(60, max(15, 2 * result["seconds"]))
+            threads = beside.submit(_run.only_in_main, modules, options.timeout, silence, stop)
+            try:
+                proofs = _run.prove(chosen, mp_pool=options.mp_pool)
+                result["main_thread_only"], result["threads_cut_at"] = threads.result()
+            finally:
+                stop.set()  # after Ctrl-C nobody waits for it
         for row in chosen:
             row.update(proofs.get(row["cls"], {"proof": "not proven: out of time"}))
             if row["proof"] == "arrives":
