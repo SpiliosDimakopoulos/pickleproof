@@ -281,7 +281,9 @@ class Watcher:
             for exc in caught:
                 try:
                     findings.append(self._finding(exc))
-                except (Exception, SystemExit) as err:  # must not affect the test
+                except KeyboardInterrupt:
+                    raise
+                except BaseException as err:  # `pytest.fail` too: must not affect the test
                     findings.append({"cls": class_name(type(exc)), "failed": type(err).__name__})
         if any(findings):
             outcome.get_result().pickleproof = [f for f in findings if f]

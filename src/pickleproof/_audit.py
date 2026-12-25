@@ -131,7 +131,7 @@ def import_all(name: str, skip, say, deadline: float) -> set:
             listed.add(module)
             if module in skip:
                 failed.add(module)
-                say(event="failed", module=module, why="hung or killed the interpreter")
+                say(event="failed", module=module, why="hung, took the memory or killed the interpreter")
                 continue
             if time.monotonic() > deadline:
                 say(event="cut", module=module)
@@ -575,7 +575,7 @@ def main() -> None:
                 event="class",
                 cls=key,
                 outcome="not checked",
-                error="hung or killed the interpreter",
+                error="hung, took the memory or killed the interpreter",
             )
             continue
         say(event="check", cls=key)
@@ -593,7 +593,7 @@ def main() -> None:
         say(event="inside", cls=key, **kept)
     for key, cls, row in failing:
         if key in options["skip_fix"]:
-            say(event="fix", cls=key, fix_on=None, why="trying one hung or killed the interpreter")
+            say(event="fix", cls=key, fix_on=None, why="trying one hung, took the memory or killed the interpreter")
             continue
         say(event="try fix", cls=key)
         say(event="fix", cls=key, **find_fix(cls, name, healthy, cache))

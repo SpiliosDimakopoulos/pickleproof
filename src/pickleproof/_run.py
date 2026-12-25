@@ -53,8 +53,20 @@ def _kill(process) -> None:
     process.wait()
 
 
+_GROWS = 2 << 30  # bytes that a child may take between two of its lines
+
+
+def _memory(pid: int) -> int:
+    """The bytes a process uses, 0 where there is no /proc."""
+    try:
+        with open(f"/proc/{pid}/statm") as file:
+            return int(file.read().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+    except (OSError, ValueError, IndexError, AttributeError):
+        return 0
+
+
 def _lines(process, silence: float, deadline: float):
-    """Yield the child's JSON lines until it ends, goes silent or runs out of time."""
+    """Yield the child's JSON lines until it ends, goes silent, eats memory or runs out of time."""
     lines: queue.Queue = queue.Queue()
 
     def read():
@@ -63,17 +75,22 @@ def _lines(process, silence: float, deadline: float):
         lines.put(None)
 
     threading.Thread(target=read, daemon=True).start()
+    heard, before = time.monotonic(), _memory(process.pid)
     while True:
+        left = min(heard + silence, deadline) - time.monotonic()
         try:
-            line = lines.get(timeout=max(0.1, min(silence, deadline - time.monotonic())))
+            line = lines.get(timeout=max(0.1, min(0.5, left)))
         except queue.Empty:
-            return
+            if left <= 0.5 or _memory(process.pid) - before > _GROWS:
+                return
+            continue
         if line is None:
             return
         try:
             yield json.loads(line)
         except ValueError:
             pass
+        heard, before = time.monotonic(), _memory(process.pid)
 
 
 def audit(name: str, timeout: float = 240, silence: float = 60) -> dict:

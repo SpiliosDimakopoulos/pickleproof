@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 from types import SimpleNamespace
 
@@ -130,6 +131,24 @@ def test_invented_object_ends():
     assert found["OpError"]["outcome"] == "crash"
     assert "hung" not in found["LastPage"].get("error", "")
     assert found["Named"]["outcome"] == "crash"
+
+
+@pytest.mark.skipif(not os.path.exists("/proc/self/statm"), reason="needs /proc")
+def test_a_class_that_eats_the_memory_is_stopped(tmp_path, monkeypatch):
+    (tmp_path / "eats.py").write_text(
+        "class Fine(Exception): pass\n"
+        "class Eats(Exception):\n"
+        "    def __init__(self, text):\n"
+        "        kept = []\n"
+        "        while text: kept.append(bytearray(b'x' * 1_000_000))\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(_run, "_GROWS", 300 << 20)
+    result = _run.audit("eats", silence=50)
+    found = {row["cls"]: row for row in result["classes"]}
+    assert found["eats.Fine"]["outcome"] == "ok"
+    assert found["eats.Eats"]["error"] == "hung, took the memory or killed the interpreter"
+    assert result["seconds"] < 25
 
 
 def test_the_working_directory_comes_first(tmp_path, monkeypatch):
