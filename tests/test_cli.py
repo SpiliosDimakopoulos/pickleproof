@@ -121,6 +121,17 @@ def test_a_hanging_and_a_dying_module_do_not_stop_the_audit():
     assert rows["HangsWithFix"]["outcome"] == "crash"  # the verdict from before the hang
 
 
+def test_invented_object_ends():
+    """tensorboard: an argument that is made up has a parent, which has a parent, and so on."""
+    result = _run.audit("chainpkg", silence=6)
+    found = {row["cls"].rpartition(".")[2]: row for row in result["classes"]}
+    assert not result["error"]
+    assert found["Fine"]["outcome"] == "ok"
+    assert found["OpError"]["outcome"] == "crash"
+    assert "hung" not in found["LastPage"].get("error", "")
+    assert found["Named"]["outcome"] == "crash"
+
+
 def test_the_working_directory_comes_first(tmp_path, monkeypatch):
     (tmp_path / "badpkg.py").write_text("class New(Exception): pass")
     monkeypatch.chdir(tmp_path)

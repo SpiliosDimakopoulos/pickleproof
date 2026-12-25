@@ -39,6 +39,8 @@
 - The plugin no longer calls functions of `os` while a test runs, and an error in it stays in it. Before, a
   test that patches `os.path.realpath` and catches an exception could run without end and use up all memory.
   One that patches `logging.disable` no longer ends the run with an internal error.
+- An exception that follows its argument from parent to parent no longer hangs the command. The object
+  made up for that argument had a parent without end, which also ate memory (`tensorboard`).
 
 ## 0.1.0
 
