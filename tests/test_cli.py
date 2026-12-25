@@ -1,6 +1,7 @@
 import json
 import os
 import sys
+import threading
 import time
 from types import SimpleNamespace
 
@@ -430,7 +431,8 @@ def __getattr__(name):
     raise SystemExit(name)
 
 class Gone(Exception): pass
-Gone.__qualname__ = "Nowhere"
+class Lost(Exception): pass
+Gone.__qualname__ = Lost.__qualname__ = "Nowhere"
 
 class Public(Exception): pass
 class Slot(Exception): pass
@@ -458,4 +460,30 @@ for i in range(3000):
     assert found["hardpkg.Public"] is hardpkg.Public
     assert found["hardpkg.Slot"] is hardpkg.kept
     assert found["hardpkg.Slot (2)"] is hardpkg._P
-    assert len(found) == 3 + 1 + 3000
+    assert {hardpkg.Gone, hardpkg.Lost} <= set(found.values())
+    assert len(found) == 3 + 2 + 3000
+
+
+def test_a_module_that_hangs_in_the_parent_does_not_stop_the_proof(tmp_path, monkeypatch):
+    (tmp_path / "stuckpkg.py").write_text(
+        """
+import threading, time
+
+class Early(Exception): pass
+if threading.current_thread() is not threading.main_thread():
+    time.sleep(40)
+""",
+        "utf-8",
+    )
+    monkeypatch.syspath_prepend(tmp_path)
+    from pickleproof import _prove
+
+    monkeypatch.setattr(_prove, "_ONCE", 1)
+    started = time.monotonic()
+    for _ in range(2):  # from a thread, as the proof does it; the second class does not wait again
+        job = threading.Thread(target=_prove._import_alone, args=("stuckpkg",))
+        job.start()
+        job.join()
+    assert not _prove._is(TypeError(), "stuckpkg.Late", "stuckpkg")
+    assert _prove._is(sys.modules["stuckpkg"].Early(), "stuckpkg.Early", "stuckpkg")
+    assert time.monotonic() - started < 20

@@ -13,6 +13,7 @@ import time
 
 _ONCE = 60
 _importing = threading.Lock()
+_stuck: set = set()  # modules whose import here did not end
 
 
 def find_class(key: str, module: str):
@@ -23,6 +24,10 @@ def find_class(key: str, module: str):
         if module not in sys.modules:
             raise
         target = sys.modules[module]  # it loaded, only its package failed after that
+    return _inside(target, key, module)
+
+
+def _inside(target, key: str, module: str):
     for part in key[len(module) + 1 :].split("."):
         target = getattr(target, part)
     return target
@@ -48,14 +53,20 @@ def throw(key: str, module: str, how: str) -> None:
 
 def _import_alone(module: str) -> None:
     """Import it here before a pool does. Two threads in one import can get half a module."""
-    alone = _importing.acquire(timeout=_ONCE)  # an import that hangs does not stop the others
-    try:
-        importlib.import_module(module)
-    except BaseException:
-        pass  # the pool will meet the same
-    finally:
-        if alone:
-            _importing.release()
+
+    def load() -> None:
+        try:
+            importlib.import_module(module)
+        except BaseException:
+            pass  # the pool will meet the same
+
+    with _importing:
+        if module not in _stuck:
+            thread = threading.Thread(target=load, daemon=True)
+            thread.start()
+            thread.join(_ONCE)  # some modules hang outside the main thread
+            if thread.is_alive():
+                _stuck.add(module)
 
 
 def _is(err: BaseException, key: str, module: str) -> bool:
@@ -63,7 +74,8 @@ def _is(err: BaseException, key: str, module: str) -> bool:
     if f"{type(err).__module__}.{type(err).__qualname__}" == key:
         return True
     try:
-        return module in sys.modules and type(err) is find_class(key, module)
+        # Not `find_class`: it would wait for an import that hangs.
+        return module in sys.modules and type(err) is _inside(sys.modules[module], key, module)
     except Exception:
         return False
 
