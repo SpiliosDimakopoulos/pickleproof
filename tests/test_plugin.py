@@ -1,5 +1,6 @@
 import os
 import sys
+import textwrap
 
 import pytest
 
@@ -467,3 +468,24 @@ def test_an_exception_that_arrives_as_its_parent_fails_the_run(pytester):
     result = pytester.runpytest_subprocess("--pickleproof=fail")
     assert result.ret == 1
     result.stdout.fnmatch_lines(["lib.Child arrives as another class: Base*"])
+
+
+def test_a_guard_in_the_exception_does_not_end_the_run(run):
+    """`pytest.fail` in its text is no Exception. It came after the test, so the test has passed."""
+    body = """
+        def test_a():
+            with raises(lib.Broken): raise lib.Broken('x', token=1)
+
+        def guard(self): pytest.fail("no text here")
+
+        @pytest.fixture(scope="module", autouse=True)
+        def armed():
+            old = lib.Broken.__str__
+            lib.Broken.__str__ = guard
+            yield
+            lib.Broken.__str__ = old
+    """
+    result = run(textwrap.dedent(body), "--pickleproof=fail")
+    result.assert_outcomes(passed=1)
+    result.stdout.no_fnmatch_line("*INTERNALERROR*")
+    result.stdout.fnmatch_lines(["*pickleproof itself failed on lib.Broken: Failed"])
