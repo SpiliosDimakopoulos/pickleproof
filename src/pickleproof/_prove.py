@@ -12,6 +12,8 @@ import threading
 import time
 
 _ONCE = 60
+_importing = threading.Lock()
+_stuck: set = set()  # modules whose import here did not end
 
 
 def find_class(key: str, module: str):
@@ -22,6 +24,10 @@ def find_class(key: str, module: str):
         if module not in sys.modules:
             raise
         target = sys.modules[module]  # it loaded, only its package failed after that
+    return _inside(target, key, module)
+
+
+def _inside(target, key: str, module: str):
     for part in key[len(module) + 1 :].split("."):
         target = getattr(target, part)
     return target
@@ -45,6 +51,35 @@ def throw(key: str, module: str, how: str) -> None:
     raise instance(find_class(key, module), how)
 
 
+def _import_alone(module: str) -> None:
+    """Import it here before a pool does. Two threads in one import can get half a module."""
+
+    def load() -> None:
+        try:
+            importlib.import_module(module)
+        except BaseException:
+            pass  # the pool will meet the same
+
+    with _importing:
+        if module not in _stuck:
+            thread = threading.Thread(target=load, daemon=True)
+            thread.start()
+            thread.join(_ONCE)  # some modules hang outside the main thread
+            if thread.is_alive():
+                _stuck.add(module)
+
+
+def _is(err: BaseException, key: str, module: str) -> bool:
+    """By its exact class. The name of a class that is not found by its name says nothing."""
+    if f"{type(err).__module__}.{type(err).__qualname__}" == key:
+        return True
+    try:
+        # Not `find_class`: it would wait for an import that hangs.
+        return module in sys.modules and type(err) is _inside(sys.modules[module], key, module)
+    except Exception:
+        return False
+
+
 def _kill(pool: cf.ProcessPoolExecutor) -> None:
     for process in list((getattr(pool, "_processes", None) or {}).values()):
         process.kill()
@@ -64,8 +99,7 @@ def in_executor(key: str, module: str, how: str, fix_on: tuple | None = None) ->
             pool.submit(throw, key, module, how).result(_ONCE)
             return "is dropped: the caller gets None"
         except BaseException as err:
-            got = f"{type(err).__module__}.{type(err).__qualname__}"
-            if got != key:  # by its exact class: a package may have a subclass of these two
+            if not _is(err, key, module):  # a package may have a subclass of these two
                 if type(err) is cf.process.BrokenProcessPool:
                     return "breaks the pool"
                 if type(err) in (cf.TimeoutError, TimeoutError):
@@ -107,13 +141,15 @@ def main() -> None:
     os.dup2(null, 2)
 
     def one(job: dict) -> dict:
-        args = job["cls"], job["module"], job["how"]
+        name = job.get("found_as") or job["cls"]
+        args = name, job["module"], job["how"]
         started = time.monotonic()
         if job.get("behind"):  # pickle would import it here, and take the failure for its own
             try:
-                find_class(job["cls"], job["module"])
+                find_class(name, job["module"])
             except BaseException as err:
                 return {"cls": job["cls"], "proof": f"not proven: {type(err).__name__} on import"}
+        _import_alone(job["module"])
         found = {"cls": job["cls"], "proof": in_executor(*args)}
         if options.get("mp_pool"):
             found["mp_pool"] = in_mp_pool(*args)

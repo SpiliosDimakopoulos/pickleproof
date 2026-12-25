@@ -182,7 +182,8 @@ def prove(classes: list, jobs: int = 3, mp_pool: bool = False, timeout: float = 
     todo = [
         {
             "cls": c["cls"],
-            "module": c.get("module") or c["cls"].rpartition(".")[0],
+            "found_as": c.get("found_as"),
+            "module": (c.get("at") or [c.get("module")])[0] or c["cls"].rpartition(".")[0],
             "how": c["how"],
             "behind": bool(c.get("behind")),
         }

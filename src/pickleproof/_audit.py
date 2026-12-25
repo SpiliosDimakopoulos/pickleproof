@@ -47,8 +47,37 @@ def subclasses(cls: type):
         yield from subclasses(sub)
 
 
-def package_classes(name: str) -> list:
-    """(name, class) of the package's exceptions, going by __module__."""
+def leads_here(cls: type) -> bool:
+    """Whether the name of the class leads to it, which is how pickle finds a class."""
+    target = sys.modules.get(cls.__module__)
+    try:
+        for part in cls.__qualname__.split("."):
+            target = getattr(target, part)
+    except KeyboardInterrupt:
+        raise
+    except BaseException:
+        return False
+    return target is cls
+
+
+def places(name: str) -> dict:
+    """{id of a class: the first (module, attribute) of the package that holds it}"""
+    found: dict = {}
+    for module, loaded in sorted(sys.modules.items(), key=lambda item: item[0]):
+        inside = (module + ".").startswith(name + ".") and is_a(loaded, types.ModuleType)
+        if inside and not _SKIP.search(module[len(name) :]):
+            for attribute, value in list(vars(loaded).items()):
+                if is_a(value, type):
+                    found.setdefault(id(value), (module, attribute))
+    return found
+
+
+def package_classes(name: str, where: dict) -> list:
+    """(name, class) of the package's exceptions, going by __module__.
+
+    Two classes can say that they have the same name. It goes to the one that it leads to, and the
+    others are named by the place where they are, as `places` has it.
+    """
     gc.collect()  # attrs and dataclasses replace a class to give it slots and leave the first one behind
     found = {}
     for cls in subclasses(BaseException):
@@ -56,8 +85,22 @@ def package_classes(name: str) -> list:
         if (module == name or module.startswith(name + ".")) and not _SKIP.search(
             module[len(name) :]
         ):
-            found.setdefault(f"{module}.{cls.__qualname__}", cls)
-    return sorted(found.items())
+            # A class with several bases comes more than once.
+            found.setdefault(f"{module}.{cls.__qualname__}", {})[id(cls)] = cls
+    named = {}
+    for key, same in found.items():
+        first = next(iter(same.values()))
+        named[key] = next(filter(leads_here, same.values()), first) if len(same) > 1 else first
+    for key, same in found.items():
+        for cls in same.values():
+            if cls is not named[key] and id(cls) in where:
+                at = first = ".".join(where[id(cls)])
+                number = 1
+                while at in named or at in found:  # another class has this name
+                    number += 1
+                    at = f"{first} ({number})"
+                named[at] = cls
+    return sorted(named.items())
 
 
 def _folders(path) -> list:
@@ -491,10 +534,10 @@ def check_class(cls: type) -> dict:
     }
 
 
-def exceptions_inside(rows: list) -> dict:
+def exceptions_inside(rows: list) -> list:
     """What a class keeps if that is another exception of the package which itself cannot travel.
 
-    `rows` has (class, row) and is updated; returns the rows that changed, by name of the class.
+    `rows` has (class, row) and is updated; returns the (class, row) that changed.
     """
     bad, changed = {}, {}
     named: dict = {}
@@ -510,7 +553,7 @@ def exceptions_inside(rows: list) -> dict:
             elif row.get("carries"):
                 bad[id(cls)] = "keeps an object"
         if len(bad) == before:
-            return changed
+            return list(changed.values())
         for cls, row in rows:
             for attribute, why in list((row.get("unsure") or {}).items()):
                 for held in getattr(why, "classes", ()):
@@ -522,7 +565,7 @@ def exceptions_inside(rows: list) -> dict:
                         del row["unsure"][attribute]
                         if row["outcome"] == "ok":
                             row["outcome"] = DEPENDS
-                        changed[f"{cls.__module__}.{cls.__qualname__}"] = row
+                        changed[id(cls)] = cls, row
                         break
 
 
@@ -550,17 +593,20 @@ def main() -> None:
         out.flush()
         os._exit(0)
     from ._build import CALLS
+    from ._check import class_name
     from ._fix import find_fix
 
     say(event="imported")
-    failing, healthy, checked, cache = [], [], [], {}
+    failing, healthy, checked, cache, elsewhere = [], [], [], {}, {}
     try:
-        classes = package_classes(name)
+        where = places(name)
+        classes = package_classes(name, where)
         calls, cut_at = find_calls(name, classes, failed)
     except BaseException as err:
         say(event="fatal", why=f"cannot read the package: {type(err).__name__}: {err}"[:300])
         os._exit(0)
     CALLS.update(calls)
+    names = {id(cls): key for key, cls in classes}
     if cut_at:
         say(event="calls cut", module=cut_at)
     for key, cls in classes:
@@ -582,21 +628,29 @@ def main() -> None:
         row = check_class(cls)
         if module:
             row["behind"] = module
+        at = () if leads_here(cls) else where.get(id(cls), ())
+        if at:
+            row["at"], row["found_as"] = at, ".".join(at)
+            elsewhere[id(cls)] = row["found_as"]
+        if key != class_name(cls):
+            row["calls_itself"] = class_name(cls)
+            if "key" in row:
+                row["key"] = key + row["key"][len(class_name(cls)) :]
         checked.append((cls, row))
         say(event="class", cls=key, module=cls.__module__, **row)
         if row["outcome"] in ("ok", DEPENDS):
             healthy.append(cls)
         if row["outcome"] in ("crash", "unsendable", "replaced", "changed"):
             failing.append((key, cls, row))
-    for key, row in exceptions_inside(checked).items():
+    for cls, row in exceptions_inside(checked):
         kept = {name: row[name] for name in ("outcome", "carries", "unsure")}
-        say(event="inside", cls=key, **kept)
+        say(event="inside", cls=names[id(cls)], **kept)
     for key, cls, row in failing:
         if key in options["skip_fix"]:
             say(event="fix", cls=key, fix_on=None, why="trying one hung, took the memory or killed the interpreter")
             continue
         say(event="try fix", cls=key)
-        say(event="fix", cls=key, **find_fix(cls, name, healthy, cache))
+        say(event="fix", cls=key, **find_fix(cls, name, healthy, cache, elsewhere))
     say(event="done")
     out.flush()
     os._exit(0)  # do not wait for threads the package started

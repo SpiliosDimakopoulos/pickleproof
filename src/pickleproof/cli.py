@@ -73,6 +73,12 @@ def _print_list(title: str, lines: list, limit: int | None) -> None:
         print(f"  ... and {len(lines) - limit} more (--all)")
 
 
+def _other_name(row: dict) -> str:
+    if row.get("calls_itself"):
+        return f" (it calls itself {row['calls_itself']})"
+    return f" (found as {row['found_as']})" if row.get("found_as") else ""
+
+
 def _print_findings(outcome: str, rows: list, limit: int | None) -> None:
     if not rows:
         return
@@ -82,7 +88,7 @@ def _print_findings(outcome: str, rows: list, limit: int | None) -> None:
         groups[_what(row)].append(row)
     for what, same in groups.items():
         for row in same:
-            print(f"  {row['cls']}")
+            print(f"  {row['cls']}{_other_name(row)}")
         print(f"      {what}")
         for row in same:
             if not row.get("proof"):

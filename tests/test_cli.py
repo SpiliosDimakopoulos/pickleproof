@@ -1,6 +1,7 @@
 import json
 import os
 import sys
+import threading
 import time
 from types import SimpleNamespace
 
@@ -388,3 +389,101 @@ def test_the_real_pool_breaks_until_the_parent_has_the_module():
     import threadpkg.guarded  # noqa: F401
 
     assert in_executor(*job) == "arrives"
+
+
+def test_a_class_with_the_name_of_another_is_told_apart(capsys, tmp_path):
+    assert main(["namepkg", "--json", str(tmp_path / "found.json")]) == 1
+    result = json.loads((tmp_path / "found.json").read_text("utf-8"))
+    rows = {row["cls"]: row for row in result["classes"]}
+    assert {name: row["outcome"] for name, row in rows.items()} == {
+        "namepkg.Public": "ok",
+        "namepkg.errors._Back": "ok",
+        "namepkg.errors._Private": "unsendable",
+        "namepkg.errors.Elsewhere": "unsendable",
+        "namepkg.errors.make.<locals>.Made": "unsendable",
+        "namepkg.errors.Second": "unsendable",
+    }  # fmt: skip
+    proofs = {row["proof"] for row in rows.values() if row.get("proof")}
+    assert proofs and proofs <= {"arrives as PicklingError", "arrives as AttributeError"}  # by the version of Python
+    private = rows["namepkg.errors._Private"]
+    assert private["calls_itself"] == "namepkg.Public"
+    assert private["key"].startswith("namepkg.errors._Private unsendable ")
+    assert rows["namepkg.errors.Elsewhere"]["found_as"] == "namepkg.errors._Renamed"
+    assert "found_as" not in rows["namepkg.Public"]
+    out = capsys.readouterr().out
+    assert "namepkg.errors._Private (it calls itself namepkg.Public)" in out
+    assert "namepkg.errors.Elsewhere (found as namepkg.errors._Renamed)" in out
+
+
+def test_the_proof_takes_the_class_and_not_its_name():
+    rows = {row["cls"]: row for row in _run.audit("namepkg")["classes"]}
+    chosen = [rows["namepkg.Public"], rows["namepkg.errors._Back"]]
+    assert {k: v["proof"] for k, v in _run.prove(chosen).items()} == {
+        "namepkg.Public": "arrives",
+        "namepkg.errors._Back": "arrives",
+    }
+
+
+def test_names_that_are_hard_to_follow(tmp_path, monkeypatch):
+    (tmp_path / "hardpkg.py").write_text(
+        """
+def __getattr__(name):
+    raise SystemExit(name)
+
+class Gone(Exception): pass
+class Lost(Exception): pass
+Gone.__qualname__ = Lost.__qualname__ = "Nowhere"
+
+class Public(Exception): pass
+class Slot(Exception): pass
+kept = Slot
+class _P(Public): pass
+_P.__qualname__ = "Public"
+Slot = _P
+
+def make():
+    class Made(Exception): pass
+    return Made
+for i in range(3000):
+    globals()[f"M{i}"] = make()
+""",
+        "utf-8",
+    )
+    monkeypatch.syspath_prepend(tmp_path)
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(tmp_path), os.environ.get("PYTHONPATH", "")]))
+    from pickleproof._audit import package_classes, places
+    import hardpkg
+
+    started = time.monotonic()
+    found = dict(package_classes("hardpkg", places("hardpkg")))
+    assert time.monotonic() - started < 5
+    assert found["hardpkg.Public"] is hardpkg.Public
+    assert found["hardpkg.Slot"] is hardpkg.kept
+    assert found["hardpkg.Slot (2)"] is hardpkg._P
+    assert {hardpkg.Gone, hardpkg.Lost} <= set(found.values())
+    assert len(found) == 3 + 2 + 3000
+
+
+def test_a_module_that_hangs_in_the_parent_does_not_stop_the_proof(tmp_path, monkeypatch):
+    (tmp_path / "stuckpkg.py").write_text(
+        """
+import threading, time
+
+class Early(Exception): pass
+if threading.current_thread() is not threading.main_thread():
+    time.sleep(40)
+""",
+        "utf-8",
+    )
+    monkeypatch.syspath_prepend(tmp_path)
+    from pickleproof import _prove
+
+    monkeypatch.setattr(_prove, "_ONCE", 1)
+    started = time.monotonic()
+    for _ in range(2):  # from a thread, as the proof does it; the second class does not wait again
+        job = threading.Thread(target=_prove._import_alone, args=("stuckpkg",))
+        job.start()
+        job.join()
+    assert not _prove._is(TypeError(), "stuckpkg.Late", "stuckpkg")
+    assert _prove._is(sys.modules["stuckpkg"].Early(), "stuckpkg.Early", "stuckpkg")
+    assert time.monotonic() - started < 20
