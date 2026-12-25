@@ -82,10 +82,12 @@ class Watcher:
         given = str(getattr(config, "rootpath", None) or config.rootdir)
         self.root = os.path.realpath(given)
         self.cwd = os.getcwd()
+        # pytest's root can be the folder of the tests, with the project above it
+        project = _project_folder(os.path.abspath(given), self.cwd)
         self.roots = tuple(
-            _slashes(os.path.abspath(path)).rstrip("/") + "/" for path in (given, self.root)
+            _slashes(path).rstrip("/") + "/" for path in (project, os.path.realpath(project))
         )
-        self.names = _own_names(self.root)
+        self.names = _own_names(project) | _own_names(self.root)
         self.seen = Counter()
         self.caught: list = []  # by the running test
         self.last: list = []  # weak references to the latest of them
@@ -155,7 +157,7 @@ class Watcher:
         return bool(inside and _TEST_FILE.search(inside))
 
     def _inside(self, path: str) -> str | None:
-        """The path from the root folder on, or None if it is elsewhere.
+        """The path from the project's folder on, or None if it is elsewhere.
 
         Decided by the text alone: a test may have replaced the functions that ask the disk, and
         an answer that it prepared for the project must not go to us.
@@ -416,6 +418,46 @@ def _safe_text(result) -> str:
 def _slashes(path: str) -> str:
     path = _normpath(path)
     return path.replace("\\", "/") if _WINDOWS else path
+
+
+def _is_project(folder: str) -> bool:
+    if os.path.isfile(os.path.join(folder, "setup.py")):
+        return True
+    for name, section in (
+        ("pyproject.toml", r"^\[(project|tool\.poetry)\]"),
+        ("setup.cfg", r"^\[metadata\]"),
+    ):
+        with contextlib.suppress(OSError, ValueError):
+            with open(os.path.join(folder, name), encoding="utf-8") as file:
+                if re.search(section, file.read(), re.M):
+                    return True
+    return False
+
+
+def _project_folder(root: str, start: str) -> str:
+    """The folder of the project, which is above pytest's root if that has only the tests.
+
+    It goes up from a folder named after tests, or as far as the folder where pytest was started.
+    """
+    start = os.path.join(os.path.normcase(os.path.realpath(start)), "")
+    folder = root
+    while not _is_project(folder):
+        above = os.path.dirname(folder)
+        if above == os.path.dirname(above):  # the whole disk is no project
+            break
+        started = os.path.join(os.path.normcase(os.path.realpath(above)), "").startswith(start)
+        if not (started or _named_after_tests(folder)):
+            break
+        folder = above
+    else:
+        return folder
+    above = os.path.dirname(root)
+    alone = not _named_after_tests(root) or above == os.path.dirname(above)
+    return root if alone else above
+
+
+def _named_after_tests(folder: str) -> bool:
+    return os.path.basename(folder) in ("test", "tests", "testing")
 
 
 def _own_names(root: str) -> set:
