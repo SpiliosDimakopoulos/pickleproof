@@ -12,6 +12,7 @@ import threading
 import time
 
 _ONCE = 60
+_importing = threading.Lock()
 
 
 def find_class(key: str, module: str):
@@ -43,6 +44,18 @@ def throw(key: str, module: str, how: str) -> None:
     from ._fix import instance
 
     raise instance(find_class(key, module), how)
+
+
+def _import_alone(module: str) -> None:
+    """Import it here before a pool does. Two threads in one import can get half a module."""
+    alone = _importing.acquire(timeout=_ONCE)  # an import that hangs does not stop the others
+    try:
+        importlib.import_module(module)
+    except BaseException:
+        pass  # the pool will meet the same
+    finally:
+        if alone:
+            _importing.release()
 
 
 def _is(err: BaseException, key: str, module: str) -> bool:
@@ -124,6 +137,7 @@ def main() -> None:
                 find_class(name, job["module"])
             except BaseException as err:
                 return {"cls": job["cls"], "proof": f"not proven: {type(err).__name__} on import"}
+        _import_alone(job["module"])
         found = {"cls": job["cls"], "proof": in_executor(*args)}
         if options.get("mp_pool"):
             found["mp_pool"] = in_mp_pool(*args)

@@ -421,3 +421,41 @@ def test_the_proof_takes_the_class_and_not_its_name():
         "namepkg.Public": "arrives",
         "namepkg.errors._Back": "arrives",
     }
+
+
+def test_names_that_are_hard_to_follow(tmp_path, monkeypatch):
+    (tmp_path / "hardpkg.py").write_text(
+        """
+def __getattr__(name):
+    raise SystemExit(name)
+
+class Gone(Exception): pass
+Gone.__qualname__ = "Nowhere"
+
+class Public(Exception): pass
+class Slot(Exception): pass
+kept = Slot
+class _P(Public): pass
+_P.__qualname__ = "Public"
+Slot = _P
+
+def make():
+    class Made(Exception): pass
+    return Made
+for i in range(3000):
+    globals()[f"M{i}"] = make()
+""",
+        "utf-8",
+    )
+    monkeypatch.syspath_prepend(tmp_path)
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(tmp_path), os.environ.get("PYTHONPATH", "")]))
+    from pickleproof._audit import package_classes, places
+    import hardpkg
+
+    started = time.monotonic()
+    found = dict(package_classes("hardpkg", places("hardpkg")))
+    assert time.monotonic() - started < 5
+    assert found["hardpkg.Public"] is hardpkg.Public
+    assert found["hardpkg.Slot"] is hardpkg.kept
+    assert found["hardpkg.Slot (2)"] is hardpkg._P
+    assert len(found) == 3 + 1 + 3000

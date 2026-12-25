@@ -53,27 +53,30 @@ def leads_here(cls: type) -> bool:
     try:
         for part in cls.__qualname__.split("."):
             target = getattr(target, part)
-    except Exception:
+    except KeyboardInterrupt:
+        raise
+    except BaseException:
         return False
     return target is cls
 
 
-def place(cls: type, name: str) -> tuple:
-    """(module, attribute) that holds the class in the package, or an empty tuple."""
+def places(name: str) -> dict:
+    """{id of a class: the first (module, attribute) of the package that holds it}"""
+    found: dict = {}
     for module, loaded in sorted(sys.modules.items(), key=lambda item: item[0]):
         inside = (module + ".").startswith(name + ".") and is_a(loaded, types.ModuleType)
         if inside and not _SKIP.search(module[len(name) :]):
             for attribute, value in list(vars(loaded).items()):
-                if value is cls:
-                    return module, attribute
-    return ()
+                if is_a(value, type):
+                    found.setdefault(id(value), (module, attribute))
+    return found
 
 
-def package_classes(name: str) -> list:
+def package_classes(name: str, where: dict) -> list:
     """(name, class) of the package's exceptions, going by __module__.
 
     Two classes can say that they have the same name. It goes to the one that it leads to, and the
-    others are named by the place where they are.
+    others are named by the place where they are, as `places` has it.
     """
     gc.collect()  # attrs and dataclasses replace a class to give it slots and leave the first one behind
     found = {}
@@ -82,15 +85,21 @@ def package_classes(name: str) -> list:
         if (module == name or module.startswith(name + ".")) and not _SKIP.search(
             module[len(name) :]
         ):
-            found.setdefault(f"{module}.{cls.__qualname__}", []).append(cls)
+            # A class with several bases comes more than once.
+            found.setdefault(f"{module}.{cls.__qualname__}", {})[id(cls)] = cls
     named = {}
     for key, same in found.items():
-        named[key] = next(filter(leads_here, same), same[0]) if len(same) > 1 else same[0]
+        first = next(iter(same.values()))
+        named[key] = next(filter(leads_here, same.values()), first) if len(same) > 1 else first
     for key, same in found.items():
-        for cls in same:
-            at = () if cls is named[key] else place(cls, name)
-            if at:
-                named.setdefault(".".join(at), cls)
+        for cls in same.values():
+            if cls is not named[key] and id(cls) in where:
+                at = first = ".".join(where[id(cls)])
+                number = 1
+                while at in named or at in found:  # another class has this name
+                    number += 1
+                    at = f"{first} ({number})"
+                named[at] = cls
     return sorted(named.items())
 
 
@@ -588,9 +597,10 @@ def main() -> None:
     from ._fix import find_fix
 
     say(event="imported")
-    failing, healthy, checked, cache, places = [], [], [], {}, {}
+    failing, healthy, checked, cache, elsewhere = [], [], [], {}, {}
     try:
-        classes = package_classes(name)
+        where = places(name)
+        classes = package_classes(name, where)
         calls, cut_at = find_calls(name, classes, failed)
     except BaseException as err:
         say(event="fatal", why=f"cannot read the package: {type(err).__name__}: {err}"[:300])
@@ -618,10 +628,10 @@ def main() -> None:
         row = check_class(cls)
         if module:
             row["behind"] = module
-        at = () if leads_here(cls) else place(cls, name)
+        at = () if leads_here(cls) else where.get(id(cls), ())
         if at:
             row["at"], row["found_as"] = at, ".".join(at)
-            places[id(cls)] = row["found_as"]
+            elsewhere[id(cls)] = row["found_as"]
         if key != class_name(cls):
             row["calls_itself"] = class_name(cls)
             if "key" in row:
@@ -640,7 +650,7 @@ def main() -> None:
             say(event="fix", cls=key, fix_on=None, why="trying one hung, took the memory or killed the interpreter")
             continue
         say(event="try fix", cls=key)
-        say(event="fix", cls=key, **find_fix(cls, name, healthy, cache, places))
+        say(event="fix", cls=key, **find_fix(cls, name, healthy, cache, elsewhere))
     say(event="done")
     out.flush()
     os._exit(0)  # do not wait for threads the package started
