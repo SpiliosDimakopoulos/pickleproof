@@ -126,6 +126,8 @@ def missing(result: dict) -> tuple:
         found = re.match(r"ModuleNotFoundError: No module named '([^'.]+)'", why)
         if found and found[1] not in builtin:
             wanted.setdefault(found[1], module)
+    if not wanted:  # the search below reads every installed distribution
+        return {}, None
     try:
         # Python 3.9 cannot tell which distribution holds a package; most have the same name.
         holders = getattr(metadata, "packages_distributions", dict)()

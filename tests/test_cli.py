@@ -324,6 +324,15 @@ def test_the_extra_that_brings_a_missing_library(monkeypatch):
     assert libraries == {"py_parsing": "glue", "docker": "all", "other": None}
 
 
+def test_no_search_when_nothing_is_missing(monkeypatch):
+    asked = []
+    monkeypatch.setattr(
+        cli.metadata, "packages_distributions", lambda: asked.append(1), raising=False
+    )
+    assert cli.missing({"package": "moto", "failed_imports": {}}) == ({}, None)
+    assert not asked
+
+
 def test_a_module_that_only_the_main_thread_can_import(tmp_path, monkeypatch, capsys):
     """pex: the pool unpickles in a thread, and there the module of the exception refuses to load."""
     modules = ["threadpkg", *(f"threadpkg.{m}" for m in ("guarded", "later", "twice", "waits"))]
@@ -373,7 +382,9 @@ def test_an_interrupt_does_not_wait_for_the_other_imports(monkeypatch):
 
     monkeypatch.setattr(_run, "prove", interrupt)
     monkeypatch.setattr(
-        _run, "only_in_main", lambda modules, timeout, silence, stop: whole(modules, timeout, 60, stop)
+        _run,
+        "only_in_main",
+        lambda modules, timeout, silence, stop: whole(modules, timeout, 60, stop),
     )
     with pytest.raises(KeyboardInterrupt):
         main(["threadpkg"])
@@ -404,7 +415,10 @@ def test_a_class_with_the_name_of_another_is_told_apart(capsys, tmp_path):
         "namepkg.errors.Second": "unsendable",
     }  # fmt: skip
     proofs = {row["proof"] for row in rows.values() if row.get("proof")}
-    assert proofs and proofs <= {"arrives as PicklingError", "arrives as AttributeError"}  # by the version of Python
+    assert proofs and proofs <= {
+        "arrives as PicklingError",
+        "arrives as AttributeError",
+    }  # by the version of Python
     private = rows["namepkg.errors._Private"]
     assert private["calls_itself"] == "namepkg.Public"
     assert private["key"].startswith("namepkg.errors._Private unsendable ")
@@ -450,7 +464,9 @@ for i in range(3000):
         "utf-8",
     )
     monkeypatch.syspath_prepend(tmp_path)
-    monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(tmp_path), os.environ.get("PYTHONPATH", "")]))
+    monkeypatch.setenv(
+        "PYTHONPATH", os.pathsep.join([str(tmp_path), os.environ.get("PYTHONPATH", "")])
+    )
     from pickleproof._audit import package_classes, places
     import hardpkg
 

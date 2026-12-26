@@ -48,6 +48,10 @@
   breaks on their exceptions if the parent has not imported the module before.
 - Two classes that go by the same name are told apart. Before, only one of them was checked, and the proof
   in a real pool could raise the other one (`reductoai`). The report says where such a class is.
+- A test that loads a module again no longer makes `fail` blame the old copies of its exceptions.
+- For a project that is tested as an installed copy, classes in its own installed tests are left out, and
+  other packages of the same namespace, such as `google`, are dependencies.
+- The command no longer reads all installed distributions when no import failed, which could take long.
 
 ## 0.1.0
 
