@@ -95,7 +95,7 @@ class Watcher:
         self.found: dict = {}  # on the controller: key -> finding
         self.checked: set = set()
         self.failed: dict = {}  # class -> name of an error in the check itself
-        self.elsewhere: dict = {}  # class -> its file, which may be the project's behind a link
+        self.elsewhere: dict = {}  # class -> its file, which may be behind a link
         self.undo: list = []
         self._patch()
 
@@ -247,7 +247,7 @@ class Watcher:
         return {
             "cls": result.cls,
             "owner": owner,
-            "file": path if owner == "dependency" else "",
+            "file": path,
             "outcome": result.outcome,
             "key": result.key,
             "error_type": result.error_type,
@@ -267,10 +267,17 @@ class Watcher:
         return "project" if self._named(name) or not outside else "dependency"
 
     def _follow_links(self):
-        """Look again at the classes of dependencies, now that no test has patched `os`."""
+        """Look again at whose the classes are, now that no test has patched `os`.
+
+        Of a file only its folder is followed: some build tools link every file of a project.
+        """
         for name, path in self.elsewhere.items():
             try:
-                owner = self._owner(name, os.path.realpath(os.path.join(self.cwd, path)))
+                given = os.path.join(self.cwd, path)
+                folder, file = os.path.split(given)
+                owner = self._owner(name, os.path.join(os.path.realpath(folder), file))
+                if owner == "dependency":
+                    owner = self._owner(name, os.path.realpath(given))
             except (OSError, ValueError):
                 continue
             if owner is None:

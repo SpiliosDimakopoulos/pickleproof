@@ -81,7 +81,10 @@ def _lines(process, silence: float, deadline: float, stop=None):
             return
         left = min(heard + silence, deadline) - time.monotonic()
         try:
-            line = lines.get(timeout=max(0.1, min(0.5, left)))
+            if time.monotonic() >= deadline:  # only what it has said already
+                line = lines.get_nowait()
+            else:
+                line = lines.get(timeout=max(0.1, min(0.5, left)))
         except queue.Empty:
             if left <= 0.5 or _memory(process.pid) - before > _GROWS:
                 return
@@ -203,11 +206,16 @@ def _refused(modules: list, thread: bool, silence: float, deadline: float, stop)
     failed, last, done = {}, modules[0], False
     folder = tempfile.mkdtemp()
     child = _spawn("pickleproof._threads", stdin=subprocess.PIPE, cwd=folder)
-    try:
-        child.stdin.write(json.dumps({"modules": modules, "thread": thread}))
-        child.stdin.close()
-    except OSError:
-        pass  # it has died, and says nothing below
+
+    def write():
+        try:
+            child.stdin.write(json.dumps({"modules": modules, "thread": thread}))
+            child.stdin.close()
+        except OSError:
+            pass  # it has died, and says nothing below
+
+    # A long list waits until the child reads it, and one that hangs at its start never does.
+    threading.Thread(target=write, daemon=True).start()
     for event in _lines(child, silence, deadline, stop):
         if event["event"] == "import":
             last = event["module"]
@@ -241,6 +249,12 @@ def only_in_main(modules: list, timeout: float = 240, silence: float = 60, stop=
     if refused and not (stop and stop.is_set()):
         # What fails in the main thread as well has another reason. A new process, because a module that
         # fails can leave something behind.
-        for module in _refused(list(refused), False, silence, deadline, stop)[0]:
+        # It gets some seconds even when the time is up, or what was found would be lost.
+        deadline = max(deadline, time.monotonic() + 10)
+        failed, last = _refused(list(refused), False, silence, deadline, stop)
+        order = list(refused)
+        not_compared = order[order.index(last) :] if last else []
+        for module in {*failed, *not_compared}:
             del refused[module]
+        cut = cut or last
     return {**refused, **hung}, cut

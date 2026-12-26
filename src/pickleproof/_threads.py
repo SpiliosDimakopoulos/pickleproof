@@ -18,7 +18,10 @@ def why_not(module: str) -> str:
     try:
         importlib.import_module(module)
     except BaseException as err:
-        return f"{type(err).__name__}: {err}"[:200]
+        try:
+            return f"{type(err).__name__}: {err}"[:200]
+        except BaseException:  # its own `__str__` fails
+            return type(err).__name__
     return ""
 
 

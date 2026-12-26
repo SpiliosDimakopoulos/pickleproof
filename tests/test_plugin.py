@@ -396,6 +396,28 @@ def test_a_module_behind_a_link(pytester, monkeypatch, args):
     assert result.ret == 1
 
 
+@pytest.mark.parametrize("args", [(), ("-n1",)])
+def test_a_dependency_linked_into_the_project(pytester, monkeypatch, args):
+    """Its path starts with the project's folder, and its files are elsewhere: `fail` lets it pass."""
+    if args:
+        pytest.importorskip("xdist")
+    elsewhere = pytester.mkdir("elsewhere")
+    (elsewhere / "lib").mkdir()
+    (elsewhere / "lib" / "__init__.py").write_text(LIB)
+    real = pytester.mkdir("real")
+    (real / "pyproject.toml").write_text("[project]\nname = 'mine'\n")
+    (real / "test_suite.py").write_text(SUITE + FORMS["with"])
+    _link(real / "lib", elsewhere / "lib")
+    monkeypatch.setenv("PYTHONPATH", str(real), prepend=os.pathsep)
+    monkeypatch.chdir(real)
+    result = pytester.runpytest_subprocess(
+        "--pickleproof=fail", f"--rootdir={real}", "test_suite.py", *args
+    )
+    result.assert_outcomes(passed=1)
+    result.stdout.fnmatch_lines(["Exception classes checked: 1."])
+    assert result.ret == 0
+
+
 @pytest.mark.parametrize("body", ["pass", "\n    with raises(lib.Broken): boom()"])
 def test_a_test_that_patches_logging(run, body):
     result = run(f"""
