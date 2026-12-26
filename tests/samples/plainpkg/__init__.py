@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import functools
 import threading
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, TypeVar
 
@@ -26,6 +28,8 @@ class Note:  # keeps a text and some of the above
 
     def text(self) -> str:
         return self.message
+
+    __repr__ = text
 
 
 class Untold(Note):  # more than its own class shows
@@ -80,6 +84,43 @@ class KeepsWorks:
         self.works = works
 
 
+def again(func):
+    @functools.wraps(func)
+    def call(*args):
+        return func(*args)
+
+    return call
+
+
+class SetsDecorated:
+    def __init__(self, message: str):
+        self.message = message
+
+    @again
+    def start(self):
+        self.lock = threading.Lock()
+
+
+class AnswersAll:  # and so without end while it is unpickled
+    def __init__(self, data: dict):
+        self.data = data
+
+    def __getattr__(self, name):
+        return self.data[name]
+
+
+class FilledIn:
+    def __init__(self, message: str):
+        self.message = message
+        self.lock = None
+
+
+class FilledInTold:
+    def __init__(self, message: str):
+        self.message = message
+        self.works: Works | None = None
+
+
 class Itself:
     def __init__(self, parent: Itself | None):
         self.parent = parent
@@ -103,11 +144,17 @@ class Named(Exception):
         remembers: Remembers = None,
         keeps: KeepsWorks = None,
         itself: Itself = None,
+        decorated: SetsDecorated = None,
+        answers: AnswersAll = None,
+        filled: FilledIn = None,
+        told: FilledInTold = None,
     ):
         super().__init__("x")
         self.untold, self.no_word, self.any_thing = untold, no_word, any_thing
         self.works, self.later, self.inside = works, later, inside
         self.remembers, self.keeps, self.itself = remembers, keeps, itself
+        self.decorated, self.answers = decorated, answers
+        self.filled, self.told = filled, told
 
 
 @dataclass
@@ -178,6 +225,49 @@ class TwoValues(_Data):
 
 class HasLock(_Data):
     pass
+
+
+class Rebound(_Data):
+    pass
+
+
+class Generator(_Data):
+    pass
+
+
+class Changed(_Data):
+    pass
+
+
+class Line:
+    def __init__(self, line: str):
+        line = open(line)
+        self.line = line
+
+    def check(self):
+        if self.line.fileno() < 0:
+            raise Rebound("closed", data=self.line)
+
+
+class Table:
+    def rows(self) -> Iterable[str]:
+        yield "a"
+
+    @again
+    def session(self) -> Session:
+        return Session("a")
+
+
+def rows(table: Table):
+    found = table.rows()
+    if found.gi_running:
+        raise Generator("runs", data=found)
+
+
+def changed(table: Table):
+    found = table.session()
+    if found.done():  # so the annotation is not what the decorator gives
+        raise Changed("done", data=found)
 
 
 def returned(name: str):

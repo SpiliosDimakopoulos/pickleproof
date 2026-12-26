@@ -416,14 +416,19 @@ def _stored(cls: type):
     return _STORED[id(cls)][1]
 
 
+_TAKES_OVER = {"__new__", "__setattr__", "__getattr__", "__getattribute__"}
+
+
 def _read_stored(cls: type):
     own = vars(cls)
     init = own.get("__init__")
     if type(cls) is not type or cls.__mro__ != (cls, object) or "<locals>" in cls.__qualname__:
         return None
-    if not is_a(init, types.FunctionType) or {"__new__", "__setattr__"} & set(own):
+    if not is_a(init, types.FunctionType) or _TAKES_OVER & set(own):
         return None
     for name, value in own.items():
+        if value is None and not name.startswith("__"):
+            return None  # filled in later
         parts = [value]
         if is_a(value, property):
             parts = [value.fget, value.fset, value.fdel]
@@ -431,7 +436,7 @@ def _read_stored(cls: type):
             parts = [value.__func__]
         for part in parts:
             if is_a(part, types.FunctionType):
-                if name != "__init__" and _sets(part.__code__):
+                if name != "__init__" and _may_set(cls, name, part):
                     return None
             elif hasattr(type(part), "__get__") and not is_a(part, _SLOTS):
                 return None  # a cached_property or another descriptor, which may keep something
@@ -445,7 +450,7 @@ def _read_stored(cls: type):
     if not (spec.posonlyargs + spec.args):
         return None
     me, *params = [arg.arg for arg in (*spec.posonlyargs, *spec.args, *spec.kwonlyargs)]
-    kept = []
+    kept, hints, fields = [], _written(init), _written(cls)
     steps = body[0].body
     if ast.get_docstring(body[0]) is not None:
         steps = steps[1:]
@@ -456,13 +461,32 @@ def _read_stored(cls: type):
             for t in targets
         ):
             return None
+        told = [fields[t.attr] for t in targets if t.attr in fields]
+        if isinstance(step, ast.AnnAssign):
+            told.append(ast.unparse(step.annotation))
+        kept += told
         if isinstance(step.value, ast.Constant):
+            if step.value.value is None and not told:
+                return None  # filled in later, nobody says with what
             continue
         name = step.value.id if isinstance(step.value, ast.Name) else ""
-        if name not in params or name not in init.__annotations__:
+        if name not in params or name not in hints:
             return None
-        kept.append(init.__annotations__[name])
+        kept.append(hints[name])
     return kept
+
+
+def _may_set(cls: type, name: str, func) -> bool:
+    """Whether a method may set an attribute: it does, or a decorator hides what it does."""
+    for _ in range(20):
+        if _sets(func.__code__):
+            return True
+        inner = vars(func).get("__wrapped__")
+        if not is_a(inner, types.FunctionType):
+            break
+        func = inner
+    written = func.__code__.co_name
+    return not (name.endswith(written) or vars(cls).get(written) is func)
 
 
 def _sets(code) -> bool:
@@ -539,8 +563,9 @@ class Reader:
             if read:
                 meant = self._meaning(node)
                 if meant is not None and by_type(meant[0], module=meant[1])[0] == PLAIN:
-                    return PLAIN, ""
-                return OBJECT, f"an object, its .{read} is used"
+                    if all(_has(meant[0], name) for name in read):
+                        return PLAIN, ""
+                return OBJECT, f"an object, its .{read[0]} is used"
         return found
 
     def _meaning(self, node, depth: int = 0):
@@ -588,6 +613,9 @@ class Reader:
             spec = item.args
             params = {a.arg: a for a in (*spec.posonlyargs, *spec.args, *spec.kwonlyargs)}
             for step in ast.walk(item):
+                if isinstance(step, ast.Name) and not isinstance(step.ctx, ast.Load):
+                    params.pop(step.id, None)  # no longer what was passed
+            for step in ast.walk(item):
                 if isinstance(step, ast.AnnAssign) and _is_own(step.target, name):
                     written.append(step.annotation)
                 elif _is_own(step, name) and not isinstance(step.ctx, ast.Load):
@@ -626,7 +654,7 @@ class Reader:
         if any(isinstance(a, ast.Starred) for a in call.args):
             return None
         for name, value in given.items():
-            wanted = _told(target.__annotations__.get(name), found[1])
+            wanted = _told(_written(target).get(name), found[1])
             if wanted and typing.get_origin(wanted[0]) is type:
                 if typing.get_args(wanted[0]) == (found[0],):
                     made = self.resolve(value)
@@ -690,7 +718,7 @@ class Reader:
         if is_a(target, type):
             return by_type(target)
         if is_a(target, types.FunctionType) and not inspect.iscoroutinefunction(target):
-            wanted = target.__annotations__.get("return", typing.Any)
+            wanted = _written(target).get("return", typing.Any)
             home = sys.modules.get(target.__module__)
             return by_type(wanted, module=home)
         return UNKNOWN, ""
@@ -790,15 +818,28 @@ class Reader:
                     return by_text(ast.unparse(item.annotation), self.module)
         return UNKNOWN, ""
 
-    def _used_as_object(self, node) -> str:
-        """An attribute that is read from the same expression and that plain values do not have."""
+    def _used_as_object(self, node) -> list:
+        """What is read from the same expression and is no attribute of plain values."""
         text = ast.unparse(node)
         inside = self.classes[-1] if text.startswith("self.") and self.classes else self.function
+        read = []
         for item in ast.walk(inside) if inside is not None else ():
             if isinstance(item, ast.Attribute) and item.attr not in _COMMON:
                 if isinstance(item.value, type(node)) and ast.unparse(item.value) == text:
-                    return item.attr
-        return ""
+                    read.append(item.attr)
+        return read
+
+
+def _has(tp, name: str) -> bool:
+    """Whether values of the type have the attribute. If not, the annotation is not the truth."""
+    if typing.get_origin(tp) is typing.Union or type(tp).__name__ == "UnionType":
+        return all(_has(part, name) for part in typing.get_args(tp) if part is not type(None))
+    tp = typing.get_origin(tp) or tp
+    if not is_a(tp, type):
+        return False
+    if member(tp, name) is not MISSING or any(name in _written(k) for k in tp.__mro__):
+        return True
+    return _stored(tp) is not None and name in vars(tp)["__init__"].__code__.co_names
 
 
 def _told(annotation, module):
@@ -814,7 +855,14 @@ def _gives(func):
     """What a function says it returns, or None. A generator says it too, but gives a generator."""
     if not is_a(func, types.FunctionType):
         return None
-    return _told(func.__annotations__.get("return"), sys.modules.get(func.__module__))
+    inner = func
+    for _ in range(20):
+        if inner.__code__.co_flags & (inspect.CO_GENERATOR | inspect.CO_ASYNC_GENERATOR):
+            return None
+        inner = vars(inner).get("__wrapped__")
+        if not is_a(inner, types.FunctionType):
+            break
+    return _told(_written(func).get("return"), sys.modules.get(func.__module__))
 
 
 def _only_class(meant):
@@ -829,12 +877,15 @@ def _only_class(meant):
     return found if is_a(found, type) else None
 
 
-def _written(cls: type) -> dict:
+def _written(owner) -> dict:
+    """The annotations of a class or function, without a fault if a name is not there."""
     if sys.version_info >= (3, 14):
         import annotationlib
 
-        return annotationlib.get_annotations(cls, format=annotationlib.Format.FORWARDREF)
-    return vars(cls).get("__annotations__") or {}
+        return annotationlib.get_annotations(owner, format=annotationlib.Format.FORWARDREF)
+    if is_a(owner, types.FunctionType):
+        return owner.__annotations__
+    return vars(owner).get("__annotations__") or {}
 
 
 def _is_own(node, name: str) -> bool:

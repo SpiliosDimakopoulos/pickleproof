@@ -319,6 +319,9 @@ def test_an_object_that_only_keeps_plain_values_is_not_named():
         "NotTold": {"data": "an object, its .id is used"},
         "TwoValues": {"data": "an object, its .id is used"},
         "HasLock": {"data": "an object, its .holder is used"},
+        "Rebound": {"data": "an object, its .fileno is used"},
+        "Generator": {"data": "an object, its .gi_running is used"},
+        "Changed": {"data": "an object, its .done is used"},
     }
     assert {name: row["carries"] for name, row in rows.items() if row["carries"]} == {
         "Named": {
@@ -331,8 +334,24 @@ def test_an_object_that_only_keeps_plain_values_is_not_named():
             "remembers": "of type Remembers",
             "keeps": "of type KeepsWorks",
             "itself": "of type Itself",
+            "decorated": "of type SetsDecorated",
+            "answers": "of type AnswersAll",
+            "filled": "of type FilledIn",
+            "told": "of type FilledInTold",
         },
         **used,
+    }
+
+
+@pytest.mark.skipif(sys.version_info < (3, 14), reason="annotations are read at once")
+def test_an_annotation_that_is_not_imported_hides_nothing():
+    result = _run.audit("latepkg")
+    assert result["error"] is None and not result["failed_imports"]
+    rows = {row["cls"].rpartition(".")[2]: row for row in result["classes"]}
+    assert {name: row["carries"] for name, row in rows.items() if row["carries"]} == {
+        "Named": {"keep": "of type Keep", "works": "of type Works"},
+        "Used": {"data": "an object, its .there is used"},
+        "Later": {"data": "a function"},
     }
 
 
