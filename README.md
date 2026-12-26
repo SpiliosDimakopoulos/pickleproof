@@ -70,9 +70,10 @@ with made-up arguments: once with those it requires, once with the optional ones
 | not checked | The class could not be created. | 0, or 2 with `--strict` |
 
 For "depends on what it carries" the report names the attribute and what shows it: an annotation, how
-the class uses the argument, or what the package's own code passes to it or sets on it. An exception of
-the package that fails or keeps an object itself counts as such an object. A test that raises the
-exception for real gives the answer, with the pytest plugin below.
+the class uses the argument, or what the package's own code passes to it or sets on it. The object can
+also be another exception of the package, if that one fails or keeps such an object. Not every place that
+raises the class has to fill the attribute. A test that raises the exception for real gives the answer,
+with the pytest plugin below.
 
 Some modules can only be imported in the main thread, for example because they install a signal handler.
 A pool unpickles in a thread of its own. If the parent has not imported such a module by then, the pool
@@ -80,7 +81,7 @@ breaks or hangs, even for an exception that is fine. The command lists these mod
 them in the parent before you start the pool. With `--no-proof` they are not looked for.
 
 The exit code is also 2 if the check could not finish. A module that does not import only counts with
-`--strict`, which then gives 2. If a class fails as well, it is 1.
+`--strict`, which then gives 2. If there is also a class with exit code 1 in the table, the exit code is 1.
 
 `--json FILE` writes everything it found. `classes` has one entry per class, with `cls`, `outcome`
 (`ok`, `depends`, `crash`, `unsendable`, `replaced`, `changed`, `not checked` or `not confirmed`), `error` and,
@@ -113,13 +114,18 @@ jobs:
       - run: pickleproof mypackage
 ```
 
-`mypackage` is the name you import. Pin the version, because a new one may find more than the one before.
+`mypackage` is the name you import. If you already have a job that installs the package, put the last two
+lines at its end instead. Pin the version, because a new one may find more than the one before.
 
-If the package already has such classes, save them once, commit the file, and only new ones will fail
-the job:
+If the package already has such classes, save them once on your own machine and commit the file:
 
     pickleproof mypackage --write-baseline pickleproof.txt
+
+In CI use this line instead of the last one above. Then only new ones fail the job:
+
     pickleproof mypackage --baseline pickleproof.txt
+
+The path counts from the folder in which you run the command. If the file is not there, the exit code is 2.
 
 The file has one line for each class: its full name, the answer and the type of the error.
 
@@ -131,8 +137,10 @@ Delete a line when the class is fixed, or it stays allowed to break again. Write
 update pickleproof. It can be written on Windows and used on Linux.
 
 With `--strict` the job also fails for classes that are "not checked" and for modules that do not
-import. Put it on both commands. With it on the first one, the classes that are "not checked" today are
-saved too. Modules that do not import cannot be saved: no file is written until they do.
+import. Use it if everything in the package can be imported in CI. Leave it out if some modules need
+an optional dependency or another system. If you use it, put it on both commands: with
+`--write-baseline` it also saves the classes that are "not checked" today. Modules that do not import
+cannot be saved: no file is written until they do.
 
 ## Checking the errors in your tests
 
@@ -158,6 +166,8 @@ pickleproof_baseline = pickleproof-tests.txt
 ```
 
 The baseline is optional and is written by `pytest --pickleproof-write-baseline=pickleproof-tests.txt`.
+Run that once, in the folder of your pytest configuration, because `pickleproof_baseline` counts from
+there. If the file is missing, every known class fails the run again.
 Classes that the run did not see keep their line. Give it a file of its own: the command and the plugin
 can see different faults in one class, and each would write over the lines of the other.
 
