@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from pickleproof.pytest_plugin import Watcher, _own_names, _project_folder
+from pickleproof.pytest_plugin import Watcher, _own_names, _project_folder, _slashes
 
 LIB = """
 import logging
@@ -394,6 +394,92 @@ def test_a_module_behind_a_link(pytester, monkeypatch, args):
         ["lib.Broken breaks a process pool: TypeError: *token*", "Exception classes checked: 1."]
     )
     assert result.ret == 1
+
+
+@pytest.mark.parametrize("args", [(), ("-n1",)])
+@pytest.mark.parametrize("another", [True, False])
+def test_a_folder_linked_into_the_project(pytester, monkeypatch, args, another):
+    """`fail` lets it pass if it belongs to another project, and not if the project keeps it there."""
+    if args:
+        pytest.importorskip("xdist")
+    elsewhere = pytester.mkdir("elsewhere")
+    # The file above both projects says nothing.
+    owner = elsewhere if another else pytester.path
+    (owner / "pyproject.toml").write_text("[project]\nname = 'other'\n")
+    (elsewhere / "lib").mkdir()
+    (elsewhere / "lib" / "__init__.py").write_text(LIB)
+    real = pytester.mkdir("real")
+    (real / "pyproject.toml").write_text("[project]\nname = 'mine'\n")
+    (real / "test_suite.py").write_text(SUITE + FORMS["with"])
+    _link(real / "lib", elsewhere / "lib")
+    monkeypatch.setenv("PYTHONPATH", str(real), prepend=os.pathsep)
+    monkeypatch.chdir(real)
+    result = pytester.runpytest_subprocess(
+        "--pickleproof=fail", f"--rootdir={real}", "test_suite.py", *args
+    )
+    result.assert_outcomes(passed=1)
+    result.stdout.fnmatch_lines(["Exception classes checked: 1."])
+    assert result.ret == (0 if another else 1)
+
+
+def _judged_at_the_end(home, name, path, names=()):
+    """Whose a class is for the controller, after a worker has said that it is the project's."""
+    watcher = object.__new__(Watcher)
+    watcher.home = watcher.cwd = os.path.realpath(home)
+    watcher.roots, watcher.names = (_slashes(watcher.home) + "/",), set(names)
+    watcher.failed, watcher.checked, watcher.found, watcher.elsewhere = {}, set(), {}, {}
+    finding = {"cls": name, "owner": "project", "outcome": "breaks", "key": name, "file": str(path)}
+    watcher.pytest_runtest_logreport(SimpleNamespace(pickleproof=[finding], nodeid="t"))
+    watcher._follow_links()
+    return watcher.found[name]["owner"] if watcher.found else None
+
+
+def test_classes_of_a_worker_in_another_folder(tmp_path):
+    """The controller cannot judge the paths of a worker that has its own copy of the project."""
+    for folder in ("here", "there"):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "pyproject.toml").write_text("[project]\nname = 'mine'\n")
+    file = tmp_path / "there" / "lib.py"
+    assert _judged_at_the_end(tmp_path / "here", "lib.Broken", file) == "project"
+
+
+def test_a_class_of_the_tests_behind_a_link_from_outside(tmp_path):
+    home = tmp_path / "home"
+    (home / "mine" / "tests").mkdir(parents=True)
+    file = _link(tmp_path / "alias", home) / "mine" / "tests" / "errors.py"
+    assert _judged_at_the_end(home, "mine.tests.errors.E", file, ["mine"]) is None
+    file = tmp_path / "alias" / "mine" / "errors.py"
+    assert _judged_at_the_end(home, "mine.errors.E", file, ["mine"]) == "project"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a link to a file needs a right")
+def test_a_linked_dependency_whose_files_are_links(tmp_path):
+    """Some installers link every file to a store, which belongs to nobody."""
+    for folder in ("home", "store", "env/site-packages/lib"):
+        (tmp_path / folder).mkdir(parents=True)
+    (tmp_path / "store" / "errors.py").write_text("")
+    file = tmp_path / "env" / "site-packages" / "lib" / "errors.py"
+    file.symlink_to(tmp_path / "store" / "errors.py")
+    link = _link(tmp_path / "home" / "lib", file.parent)
+    assert _judged_at_the_end(tmp_path / "home", "lib.E", link / "errors.py") == "dependency"
+
+
+@pytest.mark.parametrize(
+    "where, file, owner",
+    [
+        ("other", "setup.cfg", "dependency"),
+        ("other", "setup.py", "dependency"),
+        ("lib/python3/dist-packages", "", "dependency"),
+        ("other", "", "project"),
+    ],
+)
+def test_what_a_linked_folder_belongs_to(tmp_path, where, file, owner):
+    (tmp_path / "home").mkdir()
+    (tmp_path / where / "lib").mkdir(parents=True)
+    if file:
+        (tmp_path / where / file).write_text("[metadata]\nname = other\n")
+    link = _link(tmp_path / "home" / "lib", tmp_path / where / "lib")
+    assert _judged_at_the_end(tmp_path / "home", "lib.E", link / "errors.py") == owner
 
 
 @pytest.mark.parametrize("body", ["pass", "\n    with raises(lib.Broken): boom()"])

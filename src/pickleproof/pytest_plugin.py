@@ -84,9 +84,8 @@ class Watcher:
         self.cwd = os.getcwd()
         # pytest's root can be the folder of the tests, with the project above it
         project = _project_folder(os.path.abspath(given), self.cwd)
-        self.roots = tuple(
-            _slashes(path).rstrip("/") + "/" for path in (project, os.path.realpath(project))
-        )
+        self.home = os.path.realpath(project)
+        self.roots = tuple(_slashes(path).rstrip("/") + "/" for path in (project, self.home))
         self.names = _own_names(project) | _own_names(self.root)
         self.seen = Counter()
         self.caught: list = []  # by the running test
@@ -95,7 +94,7 @@ class Watcher:
         self.found: dict = {}  # on the controller: key -> finding
         self.checked: set = set()
         self.failed: dict = {}  # class -> name of an error in the check itself
-        self.elsewhere: dict = {}  # class -> its file, which may be the project's behind a link
+        self.elsewhere: dict = {}  # class -> (its file, which may be behind a link, and whose it is)
         self.undo: list = []
         self._patch()
 
@@ -247,7 +246,7 @@ class Watcher:
         return {
             "cls": result.cls,
             "owner": owner,
-            "file": path if owner == "dependency" else "",
+            "file": path,
             "outcome": result.outcome,
             "key": result.key,
             "error_type": result.error_type,
@@ -266,11 +265,42 @@ class Watcher:
             return None
         return "project" if self._named(name) or not outside else "dependency"
 
+    def _of_another(self, path: str) -> bool:
+        """Whether a file outside the project is installed or lies in the folder of another project."""
+        if "site-packages" in path or "dist-packages" in path:
+            return True
+        folder = os.path.dirname(path)
+        while not self.home.startswith(
+            os.path.join(folder, "")
+        ):  # what holds this project too says nothing
+            if _is_project(folder):
+                return True
+            folder, below = os.path.dirname(folder), folder
+            if folder == below:
+                break
+        return False
+
     def _follow_links(self):
-        """Look again at the classes of dependencies, now that no test has patched `os`."""
-        for name, path in self.elsewhere.items():
+        """Look again at whose the classes are, now that no test has patched `os`.
+
+        Of a file only its folder is followed: some build tools link every file of a project.
+        """
+        for name, (path, before) in self.elsewhere.items():
             try:
-                owner = self._owner(name, os.path.realpath(os.path.join(self.cwd, path)))
+                given = os.path.join(self.cwd, path)
+                folder, file = os.path.split(given)
+                behind = os.path.join(os.path.realpath(folder), file)
+                owner = self._owner(name, behind)
+                if owner == "dependency":
+                    real = os.path.realpath(given)
+                    owner = self._owner(name, real)
+                    # Known by its name, or by a worker in another folder, or its own source
+                    # that is kept in another folder.
+                    if (before, owner) == ("project", "dependency") and (
+                        self._inside(given) is None
+                        or not (self._of_another(behind) or self._of_another(real))
+                    ):
+                        owner = "project"
             except (OSError, ValueError):
                 continue
             if owner is None:
@@ -308,7 +338,7 @@ class Watcher:
                 continue
             self.checked.add(finding["cls"])
             if finding["file"]:
-                self.elsewhere[finding["cls"]] = finding["file"]
+                self.elsewhere[finding["cls"]] = finding["file"], finding["owner"]
             if finding["outcome"] != OK:
                 self.found.setdefault(finding["key"], {**finding, "test": report.nodeid})
 

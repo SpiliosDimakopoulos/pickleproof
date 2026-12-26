@@ -1,5 +1,6 @@
 import json
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -500,6 +501,83 @@ def test_a_cut_keeps_the_modules_that_refused_before():
 
 def test_more_modules_than_a_command_line_holds():
     assert _run.only_in_main([f"threadpkg.none{i:0100}" for i in range(600)]) == ({}, None)
+
+
+@pytest.mark.parametrize("main_thread, left", [(({}, "one"), []), (({"one": "no"}, "two"), [])])
+def test_a_comparison_that_is_cut_accuses_nobody(monkeypatch, main_thread, left):
+    thread = {"one": "no", "two": "no"}, None
+    monkeypatch.setattr(
+        _run, "_refused", lambda modules, thread_too, *_: thread if thread_too else main_thread
+    )
+    found, cut = _run.only_in_main(["one", "two"])
+    assert (list(found), cut) == (left, main_thread[1])
+
+
+def test_both_imports_are_cut(monkeypatch):
+    """The list ends where the comparison was cut, or what comes after it is gone without a word."""
+    thread = {"one": "no", "two": "no"}, "four"
+    monkeypatch.setattr(
+        _run, "_refused", lambda modules, thread_too, *_: thread if thread_too else ({}, "two")
+    )
+    found, cut = _run.only_in_main(["one", "two", "three", "four"], timeout=0)
+    assert (list(found), cut) == (["one"], "two")
+
+
+def test_a_child_that_never_stops_talking_meets_the_time_limit():
+    def talk():
+        for _ in range(400):
+            time.sleep(0.02)
+            yield '{"event": "import"}\n'
+
+    child = SimpleNamespace(stdout=talk(), pid=os.getpid())
+    started = time.monotonic()
+    assert len(list(_run._lines(child, 60, started + 2))) > 2
+    assert time.monotonic() - started < 6
+
+
+def test_a_child_that_talks_faster_than_it_is_read():
+    def talk():
+        while not heard_enough.is_set():
+            time.sleep(0.001)
+            yield '{"event": "import"}\n'
+
+    heard_enough = threading.Event()
+    threading.Timer(8, heard_enough.set).start()
+    child = SimpleNamespace(stdout=talk(), pid=os.getpid())
+    for _ in _run._lines(child, 60, time.monotonic() + 0.2):
+        time.sleep(0.01)
+        if heard_enough.is_set():
+            break
+    ended = not heard_enough.is_set()
+    heard_enough.set()
+    assert ended
+
+
+def test_a_child_that_does_not_read_its_long_list(monkeypatch):
+    def deaf(*args, **more):
+        return subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(25)"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            encoding="utf-8",
+            start_new_session=True,
+        )
+
+    monkeypatch.setattr(_run, "_spawn", deaf)
+    started = time.monotonic()
+    modules = [f"a.module.with.a.long.name.{i:050}" for i in range(8000)]
+    assert _run.only_in_main(modules, timeout=2) == ({}, modules[0])
+    assert time.monotonic() - started < 20
+
+
+def test_an_import_error_that_cannot_be_printed(tmp_path, monkeypatch):
+    from pickleproof._threads import why_not
+
+    (tmp_path / "unprintable.py").write_text(
+        "class Bad(Exception):\n    def __str__(self):\n        return self.gone\n\nraise Bad()\n"
+    )
+    monkeypatch.syspath_prepend(tmp_path)
+    assert why_not("unprintable") == "Bad"
 
 
 def test_an_interrupt_does_not_wait_for_the_other_imports(monkeypatch):
