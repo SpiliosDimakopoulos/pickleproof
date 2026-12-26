@@ -422,20 +422,52 @@ def test_a_folder_linked_into_the_project(pytester, monkeypatch, args, another):
     assert result.ret == (0 if another else 1)
 
 
-def test_classes_of_a_worker_in_another_folder(tmp_path, monkeypatch):
+def _judged_at_the_end(home, name, path, names=()):
+    """Whose a class is for the controller, after a worker has said that it is the project's."""
+    watcher = object.__new__(Watcher)
+    watcher.home = watcher.cwd = os.path.realpath(home)
+    watcher.roots, watcher.names = (_slashes(watcher.home) + "/",), set(names)
+    watcher.failed, watcher.checked, watcher.found, watcher.elsewhere = {}, set(), {}, {}
+    finding = {"cls": name, "owner": "project", "outcome": "breaks", "key": name, "file": str(path)}
+    watcher.pytest_runtest_logreport(SimpleNamespace(pickleproof=[finding], nodeid="t"))
+    watcher._follow_links()
+    return watcher.found[name]["owner"] if watcher.found else None
+
+
+def test_classes_of_a_worker_in_another_folder(tmp_path):
     """The controller cannot judge the paths of a worker that has its own copy of the project."""
     for folder in ("here", "there"):
         (tmp_path / folder).mkdir()
         (tmp_path / folder / "pyproject.toml").write_text("[project]\nname = 'mine'\n")
-    watcher = object.__new__(Watcher)
-    watcher.home = watcher.cwd = str(tmp_path / "here")
-    watcher.roots, watcher.names = (_slashes(watcher.home) + "/",), {"mine"}
-    watcher.failed, watcher.checked, watcher.found, watcher.elsewhere = {}, set(), {}, {}
-    finding = {"cls": "lib.Broken", "owner": "project", "outcome": "breaks", "key": "lib.Broken"}
-    finding["file"] = str(tmp_path / "there" / "lib.py")
-    watcher.pytest_runtest_logreport(SimpleNamespace(pickleproof=[finding], nodeid="t"))
-    watcher._follow_links()
-    assert watcher.found["lib.Broken"]["owner"] == "project"
+    file = tmp_path / "there" / "lib.py"
+    assert _judged_at_the_end(tmp_path / "here", "lib.Broken", file) == "project"
+
+
+def test_a_class_of_the_tests_behind_a_link_from_outside(tmp_path):
+    home = tmp_path / "home"
+    (home / "mine" / "tests").mkdir(parents=True)
+    file = _link(tmp_path / "alias", home) / "mine" / "tests" / "errors.py"
+    assert _judged_at_the_end(home, "mine.tests.errors.E", file, ["mine"]) is None
+    file = tmp_path / "alias" / "mine" / "errors.py"
+    assert _judged_at_the_end(home, "mine.errors.E", file, ["mine"]) == "project"
+
+
+@pytest.mark.parametrize(
+    "where, file, owner",
+    [
+        ("other", "setup.cfg", "dependency"),
+        ("other", "setup.py", "dependency"),
+        ("lib/python3/dist-packages", "", "dependency"),
+        ("other", "", "project"),
+    ],
+)
+def test_what_a_linked_folder_belongs_to(tmp_path, where, file, owner):
+    (tmp_path / "home").mkdir()
+    (tmp_path / where / "lib").mkdir(parents=True)
+    if file:
+        (tmp_path / where / file).write_text("[metadata]\nname = other\n")
+    link = _link(tmp_path / "home" / "lib", tmp_path / where / "lib")
+    assert _judged_at_the_end(tmp_path / "home", "lib.E", link / "errors.py") == owner
 
 
 @pytest.mark.parametrize("body", ["pass", "\n    with raises(lib.Broken): boom()"])

@@ -267,13 +267,13 @@ class Watcher:
 
     def _of_another(self, path: str) -> bool:
         """Whether a file outside the project is installed or lies in the folder of another project."""
-        if "site-packages" in path:
+        if "site-packages" in path or "dist-packages" in path:
             return True
         folder = os.path.dirname(path)
         while not self.home.startswith(
             os.path.join(folder, "")
         ):  # what holds this project too says nothing
-            if any(os.path.isfile(os.path.join(folder, f)) for f in ("pyproject.toml", "setup.py")):
+            if _is_project(folder):
                 return True
             folder, below = os.path.dirname(folder), folder
             if folder == below:
@@ -288,15 +288,17 @@ class Watcher:
         for name, (path, before) in self.elsewhere.items():
             try:
                 given = os.path.join(self.cwd, path)
-                if before == "project" and self._inside(given) is None:
-                    continue  # known by its name, or by a worker that runs in another folder
                 folder, file = os.path.split(given)
                 owner = self._owner(name, os.path.join(os.path.realpath(folder), file))
                 if owner == "dependency":
                     real = os.path.realpath(given)
                     owner = self._owner(name, real)
-                    if (before, owner) == ("project", "dependency") and not self._of_another(real):
-                        owner = "project"  # its own source, kept in another folder
+                    # Known by its name, or by a worker in another folder, or its own source
+                    # that is kept in another folder.
+                    if (before, owner) == ("project", "dependency") and (
+                        self._inside(given) is None or not self._of_another(real)
+                    ):
+                        owner = "project"
             except (OSError, ValueError):
                 continue
             if owner is None:
