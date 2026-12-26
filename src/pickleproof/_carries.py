@@ -38,6 +38,7 @@ _GONE: dict = {}  # id of a module -> names of a failed import, for which it has
 _NAMES: dict = {}  # id of a module -> what its annotations can name
 _FIELDS: dict = {}  # id of a class -> (the class, so that the id stays its own, what `_fields` found)
 _STORED: dict = {}  # the same for what `_read_stored` found
+_OUTSIDE: dict = {}  # id of a module -> (the module, what `_given_outside` found)
 _INSIDE: dict = {}  # (id of a class that only holds data, depth) -> the verdict on its fields
 ARGS: dict = {}  # id of a class -> calls: (positional, by keyword), each (verdict, why)
 OPEN: set = set()  # ids of classes that are also called with *args or **kwargs
@@ -416,6 +417,9 @@ def _stored(cls: type):
     return _STORED[id(cls)][1]
 
 
+# Whose classes set attributes in ways of their own, which are known.
+_MAKERS = {"builtins", "typing", "abc", "collections", "enum", "pydantic", "pydantic_core"}
+_FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 _TAKES_OVER = {"__new__", "__setattr__", "__getattr__", "__getattribute__"}
 
 
@@ -424,22 +428,8 @@ def _read_stored(cls: type):
     init = own.get("__init__")
     if type(cls) is not type or cls.__mro__ != (cls, object) or "<locals>" in cls.__qualname__:
         return None
-    if not is_a(init, types.FunctionType) or _TAKES_OVER & set(own):
+    if not is_a(init, types.FunctionType) or _adds(cls, "__init__") or _more_elsewhere(cls):
         return None
-    for name, value in own.items():
-        if value is None and not name.startswith("__"):
-            return None  # filled in later
-        parts = [value]
-        if is_a(value, property):
-            parts = [value.fget, value.fset, value.fdel]
-        elif is_a(value, (classmethod, staticmethod)):
-            parts = [value.__func__]
-        for part in parts:
-            if is_a(part, types.FunctionType):
-                if name != "__init__" and _may_set(cls, name, part):
-                    return None
-            elif hasattr(type(part), "__get__") and not is_a(part, _SLOTS):
-                return None  # a cached_property or another descriptor, which may keep something
     try:
         body = ast.parse(textwrap.dedent(inspect.getsource(init))).body
     except Exception:
@@ -473,10 +463,83 @@ def _read_stored(cls: type):
         if name not in params or name not in hints:
             return None
         kept.append(hints[name])
+    if any(re.search(r"\b(Async)?(Iterable|Iterator|Generator)\b", str(hint)) for hint in kept):
+        return None  # it may keep a generator
     return kept
 
 
-def _may_set(cls: type, name: str, func) -> bool:
+def _adds(cls: type, *known) -> bool:
+    """Whether the body of a class has anything that may keep more, but for the names `known`."""
+    for name, value in vars(cls).items():
+        code = getattr(value, "__code__", None)
+        if name in known or is_a(code, types.CodeType) and code.co_filename.startswith("<"):
+            continue  # the second is written by dataclasses or attrs
+        if name in _TAKES_OVER:
+            return True
+        if value is None and not name.startswith("__"):
+            return True  # filled in later
+        parts = [value]
+        if is_a(value, property):
+            parts = [value.fget, value.fset, value.fdel]
+        elif is_a(value, (classmethod, staticmethod)):
+            parts = [value.__func__]
+        for part in parts:
+            if is_a(part, types.FunctionType):
+                if _may_set(part):
+                    return True
+            elif hasattr(type(part), "__get__") and not is_a(part, _SLOTS):
+                return True  # a cached_property or another descriptor, which may keep something
+    return False
+
+
+def _more_elsewhere(cls: type) -> bool:
+    """Whether a class below it keeps more, or a function beside it gives its values more."""
+    for sub in type.__subclasses__(cls):
+        if str(sub.__module__).partition(".")[0] == __name__.partition(".")[0]:
+            continue  # a stand-in of ours
+        if _written(sub) or _adds(sub) or _more_elsewhere(sub):
+            return True
+    return _given_outside(sys.modules.get(cls.__module__))
+
+
+def _given_outside(module) -> bool:
+    """Whether a module sets an attribute that no class in it has: `job.thread = Thread()`."""
+    if id(module) not in _OUTSIDE:
+        try:
+            tree = ast.parse(inspect.getsource(module))
+        except Exception:
+            tree = ast.Module([], [])
+        own, given = set(), set()
+        inside = [n for n in ast.walk(tree) if isinstance(n, (*_FUNCTIONS, ast.ClassDef))]
+        for node in {n for top in inside for n in ast.walk(top)}:
+            if isinstance(node, ast.ClassDef):
+                fields = [s.target for s in node.body if isinstance(s, ast.AnnAssign)]
+                own |= {t.id for t in fields if isinstance(t, ast.Name)}
+            if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store):
+                mine = isinstance(node.value, ast.Name) and node.value.id in ("self", "cls")
+                (own if mine else given).add(node.attr)
+        _OUTSIDE[id(module)] = module, any(not n.startswith("__") for n in given - own)
+    return _OUTSIDE[id(module)][1]
+
+
+def _only_fields(tp) -> bool:
+    """Whether values of a type that is plain by its fields or contents keep nothing beside them."""
+    if typing.get_origin(tp) is typing.Union or type(tp).__name__ == "UnionType":
+        return all(_only_fields(part) for part in typing.get_args(tp))
+    tp = typing.get_origin(tp) or tp
+    if not is_a(tp, type) or issubclass(tp, _BY_VALUE) or _stored(tp) is not None:
+        return True
+    if any(_WAYS & set(vars(k)) for k in tp.__mro__ if k is not object):
+        return True  # its author has thought of pickle
+    if getattr(tp, "__private_attributes__", None):
+        return False  # of pydantic
+    mine = [k for k in tp.__mro__ if str(k.__module__).partition(".")[0] not in _MAKERS]
+    if any(_adds(k, *_written(k), *getattr(k, "_fields", ())) for k in mine):
+        return False
+    return not mine or not _more_elsewhere(tp)
+
+
+def _may_set(func) -> bool:
     """Whether a method may set an attribute: it does, or a decorator hides what it does."""
     for _ in range(20):
         if _sets(func.__code__):
@@ -485,8 +548,8 @@ def _may_set(cls: type, name: str, func) -> bool:
         if not is_a(inner, types.FunctionType):
             break
         func = inner
-    written = func.__code__.co_name
-    return not (name.endswith(written) or vars(cls).get(written) is func)
+    # A method that is written in a class body knows no name from around it but those of Python.
+    return any(not name.startswith("__") for name in func.__code__.co_freevars)
 
 
 def _sets(code) -> bool:
@@ -563,7 +626,7 @@ class Reader:
             if read:
                 meant = self._meaning(node)
                 if meant is not None and by_type(meant[0], module=meant[1])[0] == PLAIN:
-                    if all(_has(meant[0], name) for name in read):
+                    if _only_fields(meant[0]) and all(_has(meant[0], name) for name in read):
                         return PLAIN, ""
                 return OBJECT, f"an object, its .{read[0]} is used"
         return found
@@ -839,7 +902,8 @@ def _has(tp, name: str) -> bool:
         return False
     if member(tp, name) is not MISSING or any(name in _written(k) for k in tp.__mro__):
         return True
-    return _stored(tp) is not None and name in vars(tp)["__init__"].__code__.co_names
+    inits = [vars(k).get("__init__") for k in tp.__mro__]
+    return any(is_a(f, types.FunctionType) and name in f.__code__.co_names for f in inits)
 
 
 def _told(annotation, module):
@@ -882,7 +946,10 @@ def _written(owner) -> dict:
     if sys.version_info >= (3, 14):
         import annotationlib
 
-        return annotationlib.get_annotations(owner, format=annotationlib.Format.FORWARDREF)
+        try:
+            return annotationlib.get_annotations(owner, format=annotationlib.Format.FORWARDREF)
+        except Exception:  # `"Node" | None` is a fault as soon as it is asked for
+            return {}
     if is_a(owner, types.FunctionType):
         return owner.__annotations__
     return vars(owner).get("__annotations__") or {}

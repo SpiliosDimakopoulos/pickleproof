@@ -343,13 +343,29 @@ def test_an_object_that_only_keeps_plain_values_is_not_named():
     }
 
 
+def test_an_annotation_that_does_not_tell_all_hides_nothing():
+    result = _run.audit("morepkg")
+    assert result["error"] is None and not result["failed_imports"]
+    rows = {row["cls"].rpartition(".")[2]: row for row in result["classes"]}
+    assert {name: row["carries"] for name, row in rows.items() if row["carries"]} == {
+        "Named": {
+            "backend": "of type Backend",
+            "batch": "of type Batch",
+            "wrapped": "of type Wrapped",
+        },
+        "OfSession": {"data": "an object, its .id is used"},
+        "OfRegistry": {"data": "an object, its .find_all is used"},
+        "OfJob": {"job": "of type Job"},
+    }
+
+
 @pytest.mark.skipif(sys.version_info < (3, 14), reason="annotations are read at once")
 def test_an_annotation_that_is_not_imported_hides_nothing():
     result = _run.audit("latepkg")
     assert result["error"] is None and not result["failed_imports"]
     rows = {row["cls"].rpartition(".")[2]: row for row in result["classes"]}
     assert {name: row["carries"] for name, row in rows.items() if row["carries"]} == {
-        "Named": {"keep": "of type Keep", "works": "of type Works"},
+        "Named": {"keep": "of type Keep", "works": "of type Works", "faulty": "of type Faulty"},
         "Used": {"data": "an object, its .there is used"},
         "Later": {"data": "a function"},
     }

@@ -17,10 +17,15 @@ class Works:
         self.lock = threading.Lock()
 
 
+class Faulty:
+    def __init__(self, parent: "Faulty" | None):  # a fault, but only when it is asked for
+        self.parent = parent
+
+
 class Named(Exception):
-    def __init__(self, keep: Keep = None, works: Works = None):
+    def __init__(self, keep: Keep = None, works: Works = None, faulty: Faulty = None):
         super().__init__("x")
-        self.keep, self.works = keep, works
+        self.keep, self.works, self.faulty = keep, works, faulty
 
 
 class _Data(Exception):
