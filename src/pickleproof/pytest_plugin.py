@@ -153,8 +153,13 @@ class Watcher:
         inside = self._inside(path)
         _, installed, after = (inside or _slashes(path)).rpartition("site-packages/")
         if installed:
-            return after.partition("/")[0] in self.names and bool(_TEST_FILE.search(after))
+            return self._named(after.replace("/", ".")) and bool(_TEST_FILE.search(after))
         return bool(inside and _TEST_FILE.search(inside))
+
+    def _named(self, dotted: str) -> bool:
+        """Whether a dotted name belongs to a package that the project installs."""
+        parts = dotted.split(".")
+        return any(".".join(parts[: n + 1]) in self.names for n in range(len(parts)))
 
     def _inside(self, path: str) -> str | None:
         """The path from the project's folder on, or None if it is elsewhere.
@@ -233,9 +238,19 @@ class Watcher:
         owner = None if _not_ours(type(exc)) else self._owner(class_name(type(exc)), path)
         if owner is None:
             return None
-        result = check(exc)
-        if result.outcome == UNSENDABLE and _MOCK.search(result.error):
-            return None  # a mock on the exception, not the exception itself
+        gone = type(exc).__module__ not in sys.modules
+        before = set(sys.modules) if gone else ()
+        try:
+            result = check(exc)
+            if result.outcome == UNSENDABLE and (
+                _MOCK.search(result.error) or _reloaded(type(exc))
+            ):
+                return None  # a mock or a reload of the test, not the exception itself
+        finally:
+            if gone and type(exc).__module__ in sys.modules:
+                # The test took the module away, and the check brought it back.
+                for name in set(sys.modules) - before:
+                    sys.modules.pop(name, None)
         return {
             "cls": result.cls,
             "owner": owner,
@@ -253,7 +268,10 @@ class Watcher:
         outside = inside is None or "site-packages" in inside
         if not outside and _TEST_FILE.search(inside):
             return None
-        return "project" if name.partition(".")[0] in self.names or not outside else "dependency"
+        _, installed, after = _slashes(path).rpartition("site-packages/")
+        if installed and self._named(after.replace("/", ".")) and _TEST_FILE.search(after):
+            return None
+        return "project" if self._named(name) or not outside else "dependency"
 
     def _follow_links(self):
         """Look again at the classes of dependencies, now that no test has patched `os`."""
@@ -391,6 +409,24 @@ def _not_ours(cls) -> bool:
     )
 
 
+def _reloaded(cls) -> bool:
+    """Whether a test loaded the module again, so that pickle finds the new copy of this class.
+
+    Where the file itself has two classes of that name it is a fault of the project.
+    """
+    module = now = sys.modules.get(cls.__module__)
+    for part in cls.__qualname__.split("."):
+        now = getattr(now, part, None)
+    if not isinstance(now, type) or now is cls or class_name(now) != class_name(cls):
+        return False
+    try:
+        with open(module.__file__, encoding="utf-8") as file:
+            found = re.findall(rf"^\s*class\s+{re.escape(cls.__name__)}\b", file.read(), re.M)
+    except Exception:
+        return False
+    return len(found) == 1
+
+
 @contextlib.contextmanager
 def _quiet():
     """Unpickling runs the constructor again: do not show what it logs or prints."""
@@ -472,11 +508,15 @@ def _own_names(root: str) -> set:
         if not match:
             return set()
         files = importlib.metadata.distribution(match[1]).files or []
-        tops = {
-            f.parts[0].partition(".")[0]
-            for f in files
-            if f.suffix in (".py", ".pyd", ".so") and f.parts[0] != ".."
-        }
-        return tops - {"tests", "test", "__pycache__"}
+        code = [f.parts for f in files if f.suffix in (".py", ".pyd", ".so") and f.parts[0] != ".."]
+        packages = {parts[:-1] for parts in code if parts[-1].partition(".")[0] == "__init__"}
+        names = set()
+        for *folders, file in code:
+            parts = (*folders, file.partition(".")[0])
+            # Others may install into a folder without __init__.py too, such as google.
+            top = next((n for n in range(1, len(parts)) if parts[:n] in packages), len(parts))
+            if parts[0] not in ("tests", "test", "__pycache__"):
+                names.add(".".join(parts[:top]))
+        return names
     except Exception:
         return set()

@@ -1,10 +1,12 @@
 import os
 import sys
 import textwrap
+from pathlib import PurePosixPath
+from types import SimpleNamespace
 
 import pytest
 
-from pickleproof.pytest_plugin import _project_folder
+from pickleproof.pytest_plugin import Watcher, _own_names, _project_folder
 
 LIB = """
 import logging
@@ -566,3 +568,76 @@ def test_a_guard_in_the_exception_does_not_end_the_run(run):
     result.assert_outcomes(passed=1)
     result.stdout.no_fnmatch_line("*INTERNALERROR*")
     result.stdout.fnmatch_lines(["*pickleproof itself failed on lib.Broken: Failed"])
+
+
+RELOADS = """
+import importlib, sys
+
+def test_a():
+    old = lib.Good
+    AGAIN
+    with raises(old): raise old("x")
+
+def test_b():
+    assert STATE
+"""
+
+
+@pytest.mark.parametrize(
+    "again, state",
+    [
+        ("importlib.reload(lib)", "'lib' in sys.modules"),
+        ("del sys.modules['lib']", "'lib' not in sys.modules"),
+        ("del sys.modules['lib']; importlib.import_module('lib')", "'lib' in sys.modules"),
+    ],
+)
+def test_a_module_that_a_test_loads_again(run, again, state):
+    body = RELOADS.replace("AGAIN", again).replace("STATE", state)
+    result = run(body, "--pickleproof=fail", "-p", "no:randomly")
+    result.assert_outcomes(passed=2)
+    assert result.ret == 0
+
+
+def test_two_classes_of_one_name_in_a_file_are_a_fault(pytester):
+    pytester.makepyfile(
+        twice="class E(Exception): pass\nfirst = E\nclass E(Exception): pass\n",
+        test_suite="import pytest, twice\ndef test_a():\n"
+        "    with pytest.raises(twice.first): raise twice.first()\n",
+    )
+    result = pytester.runpytest_subprocess("--pickleproof=fail")
+    result.stdout.fnmatch_lines(["twice.E cannot be sent from a worker: PicklingError*"])
+    assert result.ret == 1
+
+
+def test_what_an_installed_project_owns(tmp_path, monkeypatch):
+    files = [
+        "google/cloud/app/__init__.py",
+        "google/cloud/app/a/b.py",
+        "google/one.py",
+        "mine/__init__.py",
+    ]
+    files += [
+        "mine/c.so",
+        "flat.cpython-312-x86_64-linux-gnu.so",
+        "tests/test_a.py",
+        "../../bin/x.py",
+    ]
+    found = SimpleNamespace(files=[PurePosixPath(f) for f in files])
+    monkeypatch.setattr("importlib.metadata.distribution", lambda name: found)
+    (tmp_path / "pyproject.toml").write_text(PROJECT)
+    watcher = object.__new__(Watcher)
+    watcher.names, watcher.roots, watcher.cwd = (
+        _own_names(str(tmp_path)),
+        ("/home/app/",),
+        "/home/app",
+    )
+    assert watcher.names == {"google.cloud.app", "google.one", "mine", "flat"}
+    lib = "/env/lib/site-packages/"
+    assert watcher._owner("google.cloud.app.a.b.E", lib + "google/cloud/app/a/b.py") == "project"
+    assert watcher._owner("google.one.E", lib + "google/one.py") == "project"
+    assert watcher._owner("google.api_core.E", lib + "google/api_core/x.py") == "dependency"
+    assert watcher._owner("google.cloud.apple.E", lib + "google/cloud/apple.py") == "dependency"
+    assert watcher._owner("mine.tests.help.E", lib + "mine/tests/help.py") is None
+    assert watcher._owner("other.tests.help.E", lib + "other/tests/help.py") == "dependency"
+    assert watcher._of_the_tests(lib + "mine/tests/help.py")
+    assert not watcher._of_the_tests(lib + "other/tests/help.py")
