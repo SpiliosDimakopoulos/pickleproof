@@ -39,6 +39,7 @@ _NAMES: dict = {}  # id of a module -> what its annotations can name
 _FIELDS: dict = {}  # id of a class -> (the class, so that the id stays its own, what `_fields` found)
 _STORED: dict = {}  # the same for what `_read_stored` found
 _OUTSIDE: dict = {}  # id of a module -> (the module, what `_given_outside` found)
+_ONLY: dict = {}  # id of a class -> (class, whether its values keep nothing beside their fields)
 _INSIDE: dict = {}  # (id of a class that only holds data, depth) -> the verdict on its fields
 ARGS: dict = {}  # id of a class -> calls: (positional, by keyword), each (verdict, why)
 OPEN: set = set()  # ids of classes that are also called with *args or **kwargs
@@ -429,7 +430,7 @@ def _stored(cls: type):
 
 # Whose classes set attributes in ways of their own, which are known.
 _MAKERS = {"builtins", "typing", "abc", "collections", "enum", "pydantic", "pydantic_core"}
-_MAKERS |= {"attr", "attrs"}
+_MAKERS |= {"attr", "attrs", "dataclasses"}
 _ONCE = re.compile(r"\b(Async)?(Iterable|Iterator|Generator)\b")  # it may be a generator
 _FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 _TAKES_OVER = {"__new__", "__setattr__", "__getattr__", "__getattribute__"}
@@ -476,7 +477,7 @@ def _read_stored(cls: type):
         if name not in params or name not in hints:
             return None
         kept.append(hints[name])
-    if not all(_only_fields(hint, home, {id(cls)}) for hint in kept):
+    if not all(_only_fields(hint, home, {id(cls): cls}) for hint in kept):
         return None
     return kept
 
@@ -500,7 +501,9 @@ def _adds(cls: type, known=(), fields=()) -> bool:
             if is_a(part, types.FunctionType):
                 if _may_set(part, fields):
                     return True
-            elif hasattr(type(part), "__get__") and not is_a(part, _SLOTS):
+            elif name.startswith("__") or is_a(part, _SLOTS):
+                continue
+            elif hasattr(type(part), "__get__"):
                 return True  # a cached_property or another descriptor, which may keep something
     return False
 
@@ -515,7 +518,7 @@ def _is_made(part) -> bool:
 
 def _more_elsewhere(cls: type, seen=None) -> bool:
     """Whether a class below it keeps more, or a function beside it gives its values more."""
-    seen = set() if seen is None else seen
+    seen = {} if seen is None else seen
     for sub in type.__subclasses__(cls):
         if str(sub.__module__).partition(".")[0] == __name__.partition(".")[0]:
             continue  # a stand-in of ours
@@ -540,7 +543,9 @@ def _given_outside(module) -> bool:
         nodes = list(ast.walk(tree))
         inside = [n for n in nodes if isinstance(n, (*_FUNCTIONS, ast.ClassDef))]
         # `logger.propagate`, `wrapper.calls`: of the module or of a function, not of a value.
-        shared = {*(vars(module) if module else ()), *(n.name for n in inside)}
+        methods = {id(n) for top in inside if isinstance(top, ast.ClassDef) for n in top.body}
+        shared = {n.name for n in inside if id(n) not in methods}
+        shared |= set(vars(module) if module else ())
         simple = {id(t) for n in nodes if isinstance(n, ast.Assign) for t in _literal_targets(n)}
         own, given = set(), set()
         for node in {n for top in inside for n in ast.walk(top)}:
@@ -569,7 +574,14 @@ def _literal_targets(node) -> list:
 def _only_fields(tp, module=None, seen=None) -> bool:
     """Whether values of a type that is plain by its fields or contents keep nothing beside them,
     and the values in them neither."""
-    seen = set() if seen is None else seen
+    seen, first = ({}, True) if seen is None else (seen, False)
+    found = _only_parts(tp, module, seen)
+    if first and found:
+        _ONLY.update({key: (cls, True) for key, cls in seen.items()})
+    return found
+
+
+def _only_parts(tp, module, seen: dict) -> bool:
     tp = _meant(getattr(tp, "__forward_arg__", tp), module)
     tp = getattr(tp, "__supertype__", tp)  # NewType
     if is_a(tp, str):
@@ -588,9 +600,19 @@ def _only_fields(tp, module=None, seen=None) -> bool:
         return True
     if tp in (abc.Iterable, abc.Iterator, abc.Generator):
         return False
+    if id(tp) in _ONLY:
+        return _ONLY[id(tp)][1]
     if id(tp) in seen:
-        return True
-    seen.add(id(tp))
+        return True  # for now: it leads back to itself
+    seen[id(tp)] = tp
+    found = _only_own(tp, seen)
+    if not found:
+        _ONLY[id(tp)] = tp, False
+    return found
+
+
+def _only_own(tp: type, seen: dict) -> bool:
+    """The same for a class, by its fields, its methods and the classes below it."""
     stored, names = _stored(tp), _field_names(tp) or ()
     home = sys.modules.get(tp.__module__)
     if not all(_only_fields(f, home, seen) for f in stored or _fields_of(tp) or ()):
@@ -599,11 +621,18 @@ def _only_fields(tp, module=None, seen=None) -> bool:
         return True
     if getattr(tp, "__private_attributes__", None):
         return False  # of pydantic
-    if any(_WAYS & set(vars(k)) for k in tp.__mro__ if k is not object):
-        return True  # its author has thought of pickle
     mine = [k for k in tp.__mro__ if str(k.__module__).partition(".")[0] not in _MAKERS]
+    ways = [vars(k)[way] for k in mine if k is not object for way in _WAYS & set(vars(k))]
+    if not all(_is_made(way) for way in ways):
+        return True  # its author has thought of pickle
     if any(_adds(k, {*_written(k), *names}, names) for k in mine):
         return False
+    for klass in mine:  # `class Rows(List[Row])`
+        for arg in [a for b in vars(klass).get("__orig_bases__", ()) for a in typing.get_args(b)]:
+            if isinstance(arg, typing.TypeVar) or arg is ...:
+                continue
+            if by_type(arg, module=home)[0] != PLAIN or not _only_fields(arg, home, seen):
+                return False
     return not mine or not _more_elsewhere(tp, seen)
 
 

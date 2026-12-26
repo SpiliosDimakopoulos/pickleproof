@@ -367,6 +367,7 @@ def test_what_the_fields_of_a_value_hold_is_looked_at_too():
         "Named": {"batch": "of type Batch", "worker": "of type Worker"},
         "OfNested": {"data": "an object, its .id is used"},
         "OfLazy": {"data": "an object, its .id is used"},
+        "OfSessions": {"data": "an object, its .id is used"},
     }
 
 

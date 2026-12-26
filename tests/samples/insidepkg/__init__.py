@@ -41,6 +41,10 @@ class Lazy(dict):
         return "a"
 
 
+class Sessions(List[Session]):
+    id = "a"
+
+
 class Point(NamedTuple):
     id: str
 
@@ -92,6 +96,8 @@ class Named(Exception):
 class Client:
     def nested(self) -> Nested: ...
     def lazy(self) -> Lazy: ...
+    def sessions(self) -> Sessions: ...
+    def worker(self) -> Worker: ...
     def point(self) -> Point: ...
     def cleaned(self) -> Cleaned: ...
 
@@ -101,6 +107,10 @@ class OfNested(_Data):
 
 
 class OfLazy(_Data):
+    pass
+
+
+class OfSessions(_Data):
     pass
 
 
@@ -134,3 +144,9 @@ def cleaned(client: Client):
     found = client.cleaned()
     if found.id != "z":
         raise OfCleaned("x", found)
+
+
+def sessions(client: Client):
+    found = client.sessions()
+    if found.id != "z":
+        raise OfSessions("x", found)
