@@ -310,6 +310,32 @@ def test_names_of_other_modules_and_places_of_arguments():
     }
 
 
+def test_an_object_that_only_keeps_plain_values_is_not_named():
+    result = _run.audit("plainpkg")
+    assert result["error"] is None and not result["failed_imports"]
+    rows = {row["cls"].rpartition(".")[2]: row for row in result["classes"]}
+    used = {
+        "NotAwaited": {"data": "an object, its .id is used"},
+        "NotTold": {"data": "an object, its .id is used"},
+        "TwoValues": {"data": "an object, its .id is used"},
+        "HasLock": {"data": "an object, its .holder is used"},
+    }
+    assert {name: row["carries"] for name, row in rows.items() if row["carries"]} == {
+        "Named": {
+            "untold": "of type Untold",
+            "no_word": "of type NoWord",
+            "any_thing": "of type AnyThing",
+            "works": "of type Works",
+            "later": "of type SetsLater",
+            "inside": "of type SetsInside",
+            "remembers": "of type Remembers",
+            "keeps": "of type KeepsWorks",
+            "itself": "of type Itself",
+        },
+        **used,
+    }
+
+
 class Response:  # as that of requests: it pickles, and has no text for a reason yet
     reason = None
 
