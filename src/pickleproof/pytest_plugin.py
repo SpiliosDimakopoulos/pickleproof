@@ -289,14 +289,16 @@ class Watcher:
             try:
                 given = os.path.join(self.cwd, path)
                 folder, file = os.path.split(given)
-                owner = self._owner(name, os.path.join(os.path.realpath(folder), file))
+                behind = os.path.join(os.path.realpath(folder), file)
+                owner = self._owner(name, behind)
                 if owner == "dependency":
                     real = os.path.realpath(given)
                     owner = self._owner(name, real)
                     # Known by its name, or by a worker in another folder, or its own source
                     # that is kept in another folder.
                     if (before, owner) == ("project", "dependency") and (
-                        self._inside(given) is None or not self._of_another(real)
+                        self._inside(given) is None
+                        or not (self._of_another(behind) or self._of_another(real))
                     ):
                         owner = "project"
             except (OSError, ValueError):

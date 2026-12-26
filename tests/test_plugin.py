@@ -452,6 +452,18 @@ def test_a_class_of_the_tests_behind_a_link_from_outside(tmp_path):
     assert _judged_at_the_end(home, "mine.errors.E", file, ["mine"]) == "project"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="a link to a file needs a right")
+def test_a_linked_dependency_whose_files_are_links(tmp_path):
+    """Some installers link every file to a store, which belongs to nobody."""
+    for folder in ("home", "store", "env/site-packages/lib"):
+        (tmp_path / folder).mkdir(parents=True)
+    (tmp_path / "store" / "errors.py").write_text("")
+    file = tmp_path / "env" / "site-packages" / "lib" / "errors.py"
+    file.symlink_to(tmp_path / "store" / "errors.py")
+    link = _link(tmp_path / "home" / "lib", file.parent)
+    assert _judged_at_the_end(tmp_path / "home", "lib.E", link / "errors.py") == "dependency"
+
+
 @pytest.mark.parametrize(
     "where, file, owner",
     [
