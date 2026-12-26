@@ -641,3 +641,22 @@ def test_what_an_installed_project_owns(tmp_path, monkeypatch):
     assert watcher._owner("other.tests.help.E", lib + "other/tests/help.py") == "dependency"
     assert watcher._of_the_tests(lib + "mine/tests/help.py")
     assert not watcher._of_the_tests(lib + "other/tests/help.py")
+
+
+@pytest.mark.parametrize("gone", [["pack.errors"], ["pack.errors", "pack"]])
+def test_a_module_taken_away_comes_back_as_the_same(pytester, gone):
+    pack = pytester.mkpydir("pack")
+    (pack / "errors.py").write_text("class Fine(Exception): pass\n")
+    pytester.makepyfile(
+        "import sys, pytest, pack, pack.errors\n"
+        "old, Fine = pack.errors, pack.errors.Fine\n"
+        "def test_a(monkeypatch):\n"
+        f"    for name in {gone}: monkeypatch.delitem(sys.modules, name)\n"
+        "    with pytest.raises(Fine): raise Fine()\n"
+        "def test_b():\n"
+        "    from pack import errors\n"
+        "    assert errors is old is sys.modules['pack.errors'] and sys.modules['pack'] is pack\n"
+    )
+    result = pytester.runpytest_subprocess("--pickleproof=fail", "-p", "no:randomly")
+    result.assert_outcomes(passed=2)
+    assert result.ret == 0

@@ -238,19 +238,12 @@ class Watcher:
         owner = None if _not_ours(type(exc)) else self._owner(class_name(type(exc)), path)
         if owner is None:
             return None
-        gone = type(exc).__module__ not in sys.modules
-        before = set(sys.modules) if gone else ()
-        try:
+        with _modules_as_they_were(type(exc).__module__):
             result = check(exc)
             if result.outcome == UNSENDABLE and (
                 _MOCK.search(result.error) or _reloaded(type(exc))
             ):
                 return None  # a mock or a reload of the test, not the exception itself
-        finally:
-            if gone and type(exc).__module__ in sys.modules:
-                # The test took the module away, and the check brought it back.
-                for name in set(sys.modules) - before:
-                    sys.modules.pop(name, None)
         return {
             "cls": result.cls,
             "owner": owner,
@@ -407,6 +400,32 @@ def _not_ours(cls) -> bool:
         or top in ("builtins", "__main__")
         or top in getattr(sys, "stdlib_module_names", ())
     )
+
+
+@contextlib.contextmanager
+def _modules_as_they_were(module: str):
+    """If a test took this module away, the check imports it again: take that copy away too."""
+    if module in sys.modules:
+        yield
+        return
+    top, held, name = module.partition(".")[0], [], module
+    while "." in name:  # a package also has its modules as attributes
+        name, _, child = name.rpartition(".")
+        if name in sys.modules:
+            held.append((vars(sys.modules[name]), child))
+    before, held = set(sys.modules), [(space, c, c in space, space.get(c)) for space, c in held]
+    try:
+        yield
+    finally:
+        if module in sys.modules:
+            for name in set(sys.modules) - before:
+                if name.partition(".")[0] == top:
+                    del sys.modules[name]
+            for space, child, there, value in held:
+                if there:
+                    space[child] = value
+                else:
+                    space.pop(child, None)
 
 
 def _reloaded(cls) -> bool:
