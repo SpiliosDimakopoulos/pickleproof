@@ -359,6 +359,17 @@ def test_an_annotation_that_does_not_tell_all_hides_nothing():
     }
 
 
+def test_what_the_fields_of_a_value_hold_is_looked_at_too():
+    result = _run.audit("insidepkg")
+    assert result["error"] is None and not result["failed_imports"]
+    rows = {row["cls"].rpartition(".")[2]: row for row in result["classes"]}
+    assert {name: row["carries"] for name, row in rows.items() if row["carries"]} == {
+        "Named": {"batch": "of type Batch", "worker": "of type Worker"},
+        "OfNested": {"data": "an object, its .id is used"},
+        "OfLazy": {"data": "an object, its .id is used"},
+    }
+
+
 @pytest.mark.skipif(sys.version_info < (3, 14), reason="annotations are read at once")
 def test_an_annotation_that_is_not_imported_hides_nothing():
     result = _run.audit("latepkg")

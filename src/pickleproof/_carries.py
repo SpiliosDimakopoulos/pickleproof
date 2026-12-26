@@ -379,8 +379,8 @@ def _fields_of(cls: type):
     return _FIELDS[id(cls)][1]
 
 
-def _fields(cls: type):
-    """Types of the fields of a class that only holds data, or None."""
+def _field_names(cls: type):
+    """Names of the fields of a class that only holds data, or None."""
     names = getattr(cls, "_fields", None) if issubclass(cls, tuple) else None
     if dataclasses.is_dataclass(cls):
         names = [f.name for f in dataclasses.fields(cls)]
@@ -390,6 +390,12 @@ def _fields(cls: type):
         names = list(cls.__pydantic_fields__)
     elif issubclass(cls, dict) and hasattr(cls, "__total__"):
         names = list(cls.__annotations__)
+    return names
+
+
+def _fields(cls: type):
+    """Types of the fields of a class that only holds data, or None."""
+    names = _field_names(cls)
     if names is None:
         return None
     hints = _hinted(cls)
@@ -413,12 +419,18 @@ def _stored(cls: type):
     other methods set nothing.
     """
     if id(cls) not in _STORED:
-        _STORED[id(cls)] = cls, _read_stored(cls)
+        _STORED[id(cls)] = cls, None  # for a class that leads back to itself
+        try:
+            _STORED[id(cls)] = cls, _read_stored(cls)
+        except Exception:
+            pass  # what cannot be read is not known to be plain
     return _STORED[id(cls)][1]
 
 
 # Whose classes set attributes in ways of their own, which are known.
 _MAKERS = {"builtins", "typing", "abc", "collections", "enum", "pydantic", "pydantic_core"}
+_MAKERS |= {"attr", "attrs"}
+_ONCE = re.compile(r"\b(Async)?(Iterable|Iterator|Generator)\b")  # it may be a generator
 _FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 _TAKES_OVER = {"__new__", "__setattr__", "__getattr__", "__getattribute__"}
 
@@ -428,7 +440,7 @@ def _read_stored(cls: type):
     init = own.get("__init__")
     if type(cls) is not type or cls.__mro__ != (cls, object) or "<locals>" in cls.__qualname__:
         return None
-    if not is_a(init, types.FunctionType) or _adds(cls, "__init__") or _more_elsewhere(cls):
+    if not is_a(init, types.FunctionType) or _adds(cls, {"__init__"}) or _more_elsewhere(cls):
         return None
     try:
         body = ast.parse(textwrap.dedent(inspect.getsource(init))).body
@@ -440,7 +452,8 @@ def _read_stored(cls: type):
     if not (spec.posonlyargs + spec.args):
         return None
     me, *params = [arg.arg for arg in (*spec.posonlyargs, *spec.args, *spec.kwonlyargs)]
-    kept, hints, fields = [], _written(init), _written(cls)
+    hints, fields, home = _written(init), _written(cls), sys.modules.get(cls.__module__)
+    kept = [hint for hint in fields.values() if "ClassVar" not in str(hint)]
     steps = body[0].body
     if ast.get_docstring(body[0]) is not None:
         steps = steps[1:]
@@ -463,41 +476,56 @@ def _read_stored(cls: type):
         if name not in params or name not in hints:
             return None
         kept.append(hints[name])
-    if any(re.search(r"\b(Async)?(Iterable|Iterator|Generator)\b", str(hint)) for hint in kept):
-        return None  # it may keep a generator
+    if not all(_only_fields(hint, home, {id(cls)}) for hint in kept):
+        return None
     return kept
 
 
-def _adds(cls: type, *known) -> bool:
-    """Whether the body of a class has anything that may keep more, but for the names `known`."""
+def _adds(cls: type, known=(), fields=()) -> bool:
+    """Whether the body of a class has anything that may keep more than its fields, but for the
+    names `known`."""
     for name, value in vars(cls).items():
-        code = getattr(value, "__code__", None)
-        if name in known or is_a(code, types.CodeType) and code.co_filename.startswith("<"):
-            continue  # the second is written by dataclasses or attrs
-        if name in _TAKES_OVER:
-            return True
-        if value is None and not name.startswith("__"):
-            return True  # filled in later
         parts = [value]
         if is_a(value, property):
             parts = [value.fget, value.fset, value.fdel]
         elif is_a(value, (classmethod, staticmethod)):
             parts = [value.__func__]
+        if name in known or all(_is_made(part) for part in parts):
+            continue
+        if name in _TAKES_OVER:
+            return True
+        if value is None and not name.startswith("__"):
+            return True  # filled in later
         for part in parts:
             if is_a(part, types.FunctionType):
-                if _may_set(part):
+                if _may_set(part, fields):
                     return True
             elif hasattr(type(part), "__get__") and not is_a(part, _SLOTS):
                 return True  # a cached_property or another descriptor, which may keep something
     return False
 
 
-def _more_elsewhere(cls: type) -> bool:
+def _is_made(part) -> bool:
+    """Whether it is a method that dataclasses, attrs or a named tuple wrote for the class."""
+    if not is_a(part, types.FunctionType) or "__wrapped__" in vars(part):
+        return False
+    home = str(part.__globals__.get("__name__")).partition(".")[0]
+    return part.__code__.co_filename.startswith("<") or home in _MAKERS
+
+
+def _more_elsewhere(cls: type, seen=None) -> bool:
     """Whether a class below it keeps more, or a function beside it gives its values more."""
+    seen = set() if seen is None else seen
     for sub in type.__subclasses__(cls):
         if str(sub.__module__).partition(".")[0] == __name__.partition(".")[0]:
             continue  # a stand-in of ours
-        if _written(sub) or _adds(sub) or _more_elsewhere(sub):
+        own, home = _written(sub), sys.modules.get(sub.__module__)
+        for hint in own.values():
+            if "ClassVar" in str(hint):
+                continue
+            if by_type(hint, module=home)[0] != PLAIN or not _only_fields(hint, home, seen):
+                return True
+        if _adds(sub, own, {*own, *(_field_names(sub) or ())}) or _more_elsewhere(sub, seen):
             return True
     return _given_outside(sys.modules.get(cls.__module__))
 
@@ -509,40 +537,80 @@ def _given_outside(module) -> bool:
             tree = ast.parse(inspect.getsource(module))
         except Exception:
             tree = ast.Module([], [])
+        nodes = list(ast.walk(tree))
+        inside = [n for n in nodes if isinstance(n, (*_FUNCTIONS, ast.ClassDef))]
+        # `logger.propagate`, `wrapper.calls`: of the module or of a function, not of a value.
+        shared = {*(vars(module) if module else ()), *(n.name for n in inside)}
+        simple = {id(t) for n in nodes if isinstance(n, ast.Assign) for t in _literal_targets(n)}
         own, given = set(), set()
-        inside = [n for n in ast.walk(tree) if isinstance(n, (*_FUNCTIONS, ast.ClassDef))]
         for node in {n for top in inside for n in ast.walk(top)}:
             if isinstance(node, ast.ClassDef):
                 fields = [s.target for s in node.body if isinstance(s, ast.AnnAssign)]
                 own |= {t.id for t in fields if isinstance(t, ast.Name)}
             if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store):
-                mine = isinstance(node.value, ast.Name) and node.value.id in ("self", "cls")
-                (own if mine else given).add(node.attr)
+                owner = node.value.id if isinstance(node.value, ast.Name) else ""
+                if owner in ("self", "cls"):
+                    own.add(node.attr)
+                elif owner not in shared and id(node) not in simple:
+                    given.add(node.attr)
         _OUTSIDE[id(module)] = module, any(not n.startswith("__") for n in given - own)
     return _OUTSIDE[id(module)][1]
 
 
-def _only_fields(tp) -> bool:
-    """Whether values of a type that is plain by its fields or contents keep nothing beside them."""
-    if typing.get_origin(tp) is typing.Union or type(tp).__name__ == "UnionType":
-        return all(_only_fields(part) for part in typing.get_args(tp))
-    tp = typing.get_origin(tp) or tp
-    if not is_a(tp, type) or issubclass(tp, _BY_VALUE) or _stored(tp) is not None:
+def _literal_targets(node) -> list:
+    """What an assignment sets, if it sets only numbers, texts and the like."""
+    try:
+        ast.literal_eval(node.value)
+    except Exception:
+        return []
+    return node.targets
+
+
+def _only_fields(tp, module=None, seen=None) -> bool:
+    """Whether values of a type that is plain by its fields or contents keep nothing beside them,
+    and the values in them neither."""
+    seen = set() if seen is None else seen
+    tp = _meant(getattr(tp, "__forward_arg__", tp), module)
+    tp = getattr(tp, "__supertype__", tp)  # NewType
+    if is_a(tp, str):
+        return not _ONCE.search(tp)  # plain by its words
+    origin, args = typing.get_origin(tp), typing.get_args(tp)
+    if tp is None or origin is typing.Literal:
         return True
-    if any(_WAYS & set(vars(k)) for k in tp.__mro__ if k is not object):
-        return True  # its author has thought of pickle
+    if hasattr(tp, "__metadata__"):
+        args = args[:1]  # the rest of Annotated is not about the type
+    if not all(_only_fields(arg, module, seen) for arg in args if arg is not ...):
+        return False
+    if origin in (typing.Union, typing.Annotated) or type(tp).__name__ == "UnionType":
+        return True
+    tp = origin or tp
+    if hasattr(tp, "__metadata__") or not is_a(tp, type) or issubclass(tp, _BY_VALUE):
+        return True
+    if tp in (abc.Iterable, abc.Iterator, abc.Generator):
+        return False
+    if id(tp) in seen:
+        return True
+    seen.add(id(tp))
+    stored, names = _stored(tp), _field_names(tp) or ()
+    home = sys.modules.get(tp.__module__)
+    if not all(_only_fields(f, home, seen) for f in stored or _fields_of(tp) or ()):
+        return False
+    if stored is not None:
+        return True
     if getattr(tp, "__private_attributes__", None):
         return False  # of pydantic
+    if any(_WAYS & set(vars(k)) for k in tp.__mro__ if k is not object):
+        return True  # its author has thought of pickle
     mine = [k for k in tp.__mro__ if str(k.__module__).partition(".")[0] not in _MAKERS]
-    if any(_adds(k, *_written(k), *getattr(k, "_fields", ())) for k in mine):
+    if any(_adds(k, {*_written(k), *names}, names) for k in mine):
         return False
-    return not mine or not _more_elsewhere(tp)
+    return not mine or not _more_elsewhere(tp, seen)
 
 
-def _may_set(func) -> bool:
-    """Whether a method may set an attribute: it does, or a decorator hides what it does."""
+def _may_set(func, fields=()) -> bool:
+    """Whether a method may set an attribute that is no field: it does, or a decorator hides what it does."""
     for _ in range(20):
-        if _sets(func.__code__):
+        if _sets(func.__code__, fields):
             return True
         inner = vars(func).get("__wrapped__")
         if not is_a(inner, types.FunctionType):
@@ -552,13 +620,14 @@ def _may_set(func) -> bool:
     return any(not name.startswith("__") for name in func.__code__.co_freevars)
 
 
-def _sets(code) -> bool:
-    """Whether a function sets an attribute of anything, also in a function inside it."""
+def _sets(code, fields=()) -> bool:
+    """Whether a function sets an attribute that is no field, of anything, also in a function inside it."""
     if {"setattr", "__setattr__", "__dict__", "vars"} & set(code.co_names):
         return True
-    if any(step.opname == "STORE_ATTR" for step in dis.get_instructions(code)):
+    steps = dis.get_instructions(code)
+    if any(step.opname == "STORE_ATTR" and step.argval not in fields for step in steps):
         return True
-    return any(_sets(inner) for inner in code.co_consts if is_a(inner, types.CodeType))
+    return any(_sets(inner, fields) for inner in code.co_consts if is_a(inner, types.CodeType))
 
 
 def by_text(text: str, module=None, depth: int = 0) -> tuple:
@@ -626,8 +695,11 @@ class Reader:
             if read:
                 meant = self._meaning(node)
                 if meant is not None and by_type(meant[0], module=meant[1])[0] == PLAIN:
-                    if _only_fields(meant[0]) and all(_has(meant[0], name) for name in read):
-                        return PLAIN, ""
+                    try:
+                        if all(_has(meant[0], name) for name in read) and _only_fields(*meant):
+                            return PLAIN, ""
+                    except Exception:
+                        pass  # what cannot be read is not known to be plain
                 return OBJECT, f"an object, its .{read[0]} is used"
         return found
 
