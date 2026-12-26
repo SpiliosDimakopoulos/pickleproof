@@ -84,9 +84,8 @@ class Watcher:
         self.cwd = os.getcwd()
         # pytest's root can be the folder of the tests, with the project above it
         project = _project_folder(os.path.abspath(given), self.cwd)
-        self.roots = tuple(
-            _slashes(path).rstrip("/") + "/" for path in (project, os.path.realpath(project))
-        )
+        self.home = os.path.realpath(project)
+        self.roots = tuple(_slashes(path).rstrip("/") + "/" for path in (project, self.home))
         self.names = _own_names(project) | _own_names(self.root)
         self.seen = Counter()
         self.caught: list = []  # by the running test
@@ -95,7 +94,7 @@ class Watcher:
         self.found: dict = {}  # on the controller: key -> finding
         self.checked: set = set()
         self.failed: dict = {}  # class -> name of an error in the check itself
-        self.elsewhere: dict = {}  # class -> its file, which may be behind a link
+        self.elsewhere: dict = {}  # class -> (its file, which may be behind a link, and whose it is)
         self.undo: list = []
         self._patch()
 
@@ -266,18 +265,38 @@ class Watcher:
             return None
         return "project" if self._named(name) or not outside else "dependency"
 
+    def _of_another(self, path: str) -> bool:
+        """Whether a file outside the project is installed or lies in the folder of another project."""
+        if "site-packages" in path:
+            return True
+        folder = os.path.dirname(path)
+        while not self.home.startswith(
+            os.path.join(folder, "")
+        ):  # what holds this project too says nothing
+            if any(os.path.isfile(os.path.join(folder, f)) for f in ("pyproject.toml", "setup.py")):
+                return True
+            folder, below = os.path.dirname(folder), folder
+            if folder == below:
+                break
+        return False
+
     def _follow_links(self):
         """Look again at whose the classes are, now that no test has patched `os`.
 
         Of a file only its folder is followed: some build tools link every file of a project.
         """
-        for name, path in self.elsewhere.items():
+        for name, (path, before) in self.elsewhere.items():
             try:
                 given = os.path.join(self.cwd, path)
+                if before == "project" and self._inside(given) is None:
+                    continue  # known by its name, or by a worker that runs in another folder
                 folder, file = os.path.split(given)
                 owner = self._owner(name, os.path.join(os.path.realpath(folder), file))
                 if owner == "dependency":
-                    owner = self._owner(name, os.path.realpath(given))
+                    real = os.path.realpath(given)
+                    owner = self._owner(name, real)
+                    if (before, owner) == ("project", "dependency") and not self._of_another(real):
+                        owner = "project"  # its own source, kept in another folder
             except (OSError, ValueError):
                 continue
             if owner is None:
@@ -315,7 +334,7 @@ class Watcher:
                 continue
             self.checked.add(finding["cls"])
             if finding["file"]:
-                self.elsewhere[finding["cls"]] = finding["file"]
+                self.elsewhere[finding["cls"]] = finding["file"], finding["owner"]
             if finding["outcome"] != OK:
                 self.found.setdefault(finding["key"], {**finding, "test": report.nodeid})
 

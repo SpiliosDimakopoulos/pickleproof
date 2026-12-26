@@ -513,6 +513,16 @@ def test_a_comparison_that_is_cut_accuses_nobody(monkeypatch, main_thread, left)
     assert (list(found), cut) == (left, main_thread[1])
 
 
+def test_both_imports_are_cut(monkeypatch):
+    """The list ends where the comparison was cut, or what comes after it is gone without a word."""
+    thread = {"one": "no", "two": "no"}, "four"
+    monkeypatch.setattr(
+        _run, "_refused", lambda modules, thread_too, *_: thread if thread_too else ({}, "two")
+    )
+    found, cut = _run.only_in_main(["one", "two", "three", "four"], timeout=0)
+    assert (list(found), cut) == (["one"], "two")
+
+
 def test_a_child_that_never_stops_talking_meets_the_time_limit():
     def talk():
         for _ in range(400):
@@ -521,10 +531,26 @@ def test_a_child_that_never_stops_talking_meets_the_time_limit():
 
     child = SimpleNamespace(stdout=talk(), pid=os.getpid())
     started = time.monotonic()
-    assert next(_run._lines(child, 60, started + 0.5)) == {"event": "import"}
-    child.stdout = talk()
-    assert len(list(_run._lines(child, 60, started + 1))) > 2
-    assert time.monotonic() - started < 5
+    assert len(list(_run._lines(child, 60, started + 2))) > 2
+    assert time.monotonic() - started < 6
+
+
+def test_a_child_that_talks_faster_than_it_is_read():
+    def talk():
+        while not heard_enough.is_set():
+            time.sleep(0.001)
+            yield '{"event": "import"}\n'
+
+    heard_enough = threading.Event()
+    threading.Timer(8, heard_enough.set).start()
+    child = SimpleNamespace(stdout=talk(), pid=os.getpid())
+    for _ in _run._lines(child, 60, time.monotonic() + 0.2):
+        time.sleep(0.01)
+        if heard_enough.is_set():
+            break
+    ended = not heard_enough.is_set()
+    heard_enough.set()
+    assert ended
 
 
 def test_a_child_that_does_not_read_its_long_list(monkeypatch):

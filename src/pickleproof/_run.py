@@ -76,15 +76,20 @@ def _lines(process, silence: float, deadline: float, stop=None):
 
     threading.Thread(target=read, daemon=True).start()
     heard, before = time.monotonic(), _memory(process.pid)
+    late = None  # how many lines are left to read once the time is up
     while True:
         if stop and stop.is_set():
             return
+        if late is None and time.monotonic() >= deadline:
+            late = lines.qsize()  # what it has said already, and it may go on without end
         left = min(heard + silence, deadline) - time.monotonic()
         try:
-            if time.monotonic() >= deadline:  # only what it has said already
-                line = lines.get_nowait()
-            else:
+            if late is None:
                 line = lines.get(timeout=max(0.1, min(0.5, left)))
+            elif late:
+                late, line = late - 1, lines.get_nowait()
+            else:
+                return
         except queue.Empty:
             if left <= 0.5 or _memory(process.pid) - before > _GROWS:
                 return
@@ -256,5 +261,5 @@ def only_in_main(modules: list, timeout: float = 240, silence: float = 60, stop=
         not_compared = order[order.index(last) :] if last else []
         for module in {*failed, *not_compared}:
             del refused[module]
-        cut = cut or last
+        cut = last or cut  # the earlier of the two
     return {**refused, **hung}, cut

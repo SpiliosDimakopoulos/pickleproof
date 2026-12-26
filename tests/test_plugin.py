@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from pickleproof.pytest_plugin import Watcher, _own_names, _project_folder
+from pickleproof.pytest_plugin import Watcher, _own_names, _project_folder, _slashes
 
 LIB = """
 import logging
@@ -397,11 +397,15 @@ def test_a_module_behind_a_link(pytester, monkeypatch, args):
 
 
 @pytest.mark.parametrize("args", [(), ("-n1",)])
-def test_a_dependency_linked_into_the_project(pytester, monkeypatch, args):
-    """Its path starts with the project's folder, and its files are elsewhere: `fail` lets it pass."""
+@pytest.mark.parametrize("another", [True, False])
+def test_a_folder_linked_into_the_project(pytester, monkeypatch, args, another):
+    """`fail` lets it pass if it belongs to another project, and not if the project keeps it there."""
     if args:
         pytest.importorskip("xdist")
     elsewhere = pytester.mkdir("elsewhere")
+    # The file above both projects says nothing.
+    owner = elsewhere if another else pytester.path
+    (owner / "pyproject.toml").write_text("[project]\nname = 'other'\n")
     (elsewhere / "lib").mkdir()
     (elsewhere / "lib" / "__init__.py").write_text(LIB)
     real = pytester.mkdir("real")
@@ -415,7 +419,23 @@ def test_a_dependency_linked_into_the_project(pytester, monkeypatch, args):
     )
     result.assert_outcomes(passed=1)
     result.stdout.fnmatch_lines(["Exception classes checked: 1."])
-    assert result.ret == 0
+    assert result.ret == (0 if another else 1)
+
+
+def test_classes_of_a_worker_in_another_folder(tmp_path, monkeypatch):
+    """The controller cannot judge the paths of a worker that has its own copy of the project."""
+    for folder in ("here", "there"):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "pyproject.toml").write_text("[project]\nname = 'mine'\n")
+    watcher = object.__new__(Watcher)
+    watcher.home = watcher.cwd = str(tmp_path / "here")
+    watcher.roots, watcher.names = (_slashes(watcher.home) + "/",), {"mine"}
+    watcher.failed, watcher.checked, watcher.found, watcher.elsewhere = {}, set(), {}, {}
+    finding = {"cls": "lib.Broken", "owner": "project", "outcome": "breaks", "key": "lib.Broken"}
+    finding["file"] = str(tmp_path / "there" / "lib.py")
+    watcher.pytest_runtest_logreport(SimpleNamespace(pickleproof=[finding], nodeid="t"))
+    watcher._follow_links()
+    assert watcher.found["lib.Broken"]["owner"] == "project"
 
 
 @pytest.mark.parametrize("body", ["pass", "\n    with raises(lib.Broken): boom()"])
