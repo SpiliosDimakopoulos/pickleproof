@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import re
+import sys
 import types
 import warnings
-from concurrent.futures import Future
-from concurrent.futures.process import _ExceptionWithTraceback
 from dataclasses import dataclass, field
 from multiprocessing.reduction import ForkingPickler
-from pickle import loads as _loads  # taken now: a test may patch it
+
+try:  # not from pickle, where a test may have patched it before this module is loaded
+    from _pickle import loads as _loads
+except ImportError:  # a Python without the compiled one
+    from pickle import loads as _loads
 
 OK = "ok"
 CRASH = "crash"  # the pool breaks: loading fails in the parent, or the worker dies
@@ -22,39 +25,13 @@ _NOT_DATA = {"characters_written"}
 _MISSING = object()
 
 
-def _worker_sets_traceback() -> bool:
-    """Whether this Python sets __traceback__ on the exception in the worker, which can fail."""
-    touched = []
-
-    class Probe(Exception):
-        def __setattr__(self, name, value):
-            touched.append(name)
-
-    try:
-        _ExceptionWithTraceback(Probe(), None)
-    except Exception:  # it is private and may change
-        pass
-    return "__traceback__" in touched
-
-
-def _future_tests_truth() -> bool:
-    """Whether this Python tests `if self._exception` (up to 3.12) and so loses a false one."""
-
-    class Probe(Exception):
-        def __bool__(self):
-            return False
-
-    future: Future = Future()
-    future.set_exception(Probe())
-    try:
-        future.result(0)
-    except Probe:
-        return False
-    return True
-
-
-_SETS_TRACEBACK = _worker_sets_traceback()
-_TESTS_TRUTH = _future_tests_truth()
+# By number and not by a try: the module of the process pool must not be loaded here. The plugin runs
+# before the tests, and with eventlet a pool stands still if that module was loaded before eventlet.
+_VERSION = sys.version_info[:3]
+# Whether the worker sets __traceback__ on the exception, which can fail.
+_SETS_TRACEBACK = _VERSION >= (3, 10, 5) or (3, 9, 13) <= _VERSION < (3, 10)
+# Whether the parent tests `if self._exception` and so loses a false one.
+_TESTS_TRUTH = _VERSION < (3, 13, 4)
 
 
 @dataclass

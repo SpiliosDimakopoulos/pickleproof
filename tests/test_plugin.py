@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 import textwrap
@@ -6,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from pickleproof.pytest_plugin import Watcher, _own_names, _project_folder, _slashes
+from pickleproof._watcher import Watcher, _own_names, _project_folder, _slashes
 
 LIB = """
 import logging
@@ -247,7 +248,7 @@ def test_a_test_that_patches_os_keeps_its_answers(run, catch):
 def test_an_error_of_our_own_does_not_come_back_without_end(run, error, outcome):
     result = run(f"""
 import faulthandler
-from pickleproof import pytest_plugin
+from pickleproof import _watcher
 
 def test_a(monkeypatch):
     faulthandler.dump_traceback_later(20, exit=True)
@@ -256,7 +257,7 @@ def test_a(monkeypatch):
         calls.append(exc)
         if len(calls) == 1:
             raise {error}
-    monkeypatch.setattr(pytest_plugin.Watcher, "note", broken)
+    monkeypatch.setattr(_watcher.Watcher, "note", broken)
     try: boom()
     except lib.Broken: pass
     finally:
@@ -539,7 +540,7 @@ def test_values_are_never_printed(run):
 
 def test_type_errors_are_quoted_only_when_python_wrote_them():
     from pickleproof._check import Result
-    from pickleproof.pytest_plugin import _safe_text
+    from pickleproof._watcher import _safe_text
 
     shown = "A.__init__() missing 2 required keyword-only arguments: 'response' and 'body'"
     assert shown in _safe_text(Result("a", "crash", "TypeError", shown))
@@ -558,7 +559,7 @@ def test_an_exception_that_exits_does_not_stop_the_run(run):
 
 
 def test_only_real_mocks_are_ignored():
-    from pickleproof.pytest_plugin import _MOCK
+    from pickleproof._watcher import _MOCK
 
     assert _MOCK.search("Can't pickle <class 'unittest.mock.MagicMock'>: it's not the same object")
     assert not _MOCK.search("cannot pickle 'MockTransport' object")
@@ -581,7 +582,7 @@ def test_says_when_the_check_itself_fails(run, pytester, args):
         pytest.importorskip("xdist")
     pytester.makeconftest(
         """
-        import pickleproof.pytest_plugin as plugin
+        import pickleproof._watcher as plugin
         def check(exc): raise RuntimeError("secret")
         plugin.check = check
         """
@@ -614,7 +615,7 @@ def test_failing_raises_still_fails(run):
     )
     result.assert_outcomes(failed=2)
     result.stdout.fnmatch_lines(["test_suite.py:*: Failed"])
-    assert "pytest_plugin.py" not in result.stdout.str()
+    assert "_watcher.py" not in result.stdout.str()
 
 
 def test_an_exception_that_arrives_as_its_parent_fails_the_run(pytester):
@@ -746,3 +747,45 @@ def test_a_module_taken_away_comes_back_as_the_same(pytester, gone):
     result = pytester.runpytest_subprocess("--pickleproof=fail", "-p", "no:randomly")
     result.assert_outcomes(passed=2)
     assert result.ret == 0
+
+
+LOADED = """
+import json, sys
+print("LOADED", json.dumps(sorted(sys.modules)))
+def test_a(): pass
+"""
+
+
+@pytest.mark.parametrize("mode", ["off", "report", "fail"])
+def test_loads_little_before_the_tests(pytester, monkeypatch, mode):
+    """eventlet replaces parts of Python when the tests start. What was loaded before keeps the old ones.
+
+    With multiprocessing.connection it was a pool of oslo.service that then stood still, also when off.
+    """
+    monkeypatch.setenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1")
+    pytester.makepyfile(LOADED)
+
+    def loaded(*args):
+        result = pytester.runpytest_subprocess("-s", "-p", "no:cacheprovider", *args)
+        result.assert_outcomes(passed=1)
+        text = next(line for line in result.outlines if "LOADED" in line)
+        return set(json.loads(text.partition("LOADED ")[2]))
+
+    ours = {"pickleproof", "pickleproof.pytest_plugin"}
+    more = loaded("-p", "pickleproof.pytest_plugin", f"--pickleproof={mode}") - loaded()
+    if mode == "off":
+        assert more == ours
+    else:
+        assert ours < more
+        assert not more & {
+            "multiprocessing.connection",
+            "multiprocessing.queues",
+            "multiprocessing.synchronize",
+            "multiprocessing.util",
+            "concurrent.futures",
+            "concurrent.futures.process",
+            "concurrent.futures.thread",
+            "asyncio",
+            "subprocess",
+            "threading",
+        }
