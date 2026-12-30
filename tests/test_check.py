@@ -1,3 +1,4 @@
+import subprocess
 import sys
 import types
 
@@ -6,7 +7,15 @@ import pytest
 
 from pickleproof import check
 from pickleproof._build import build
-from pickleproof._check import _SETS_TRACEBACK, CHANGED, CRASH, OK, REPLACED, UNSENDABLE
+from pickleproof._check import (
+    _SETS_TRACEBACK,
+    _TESTS_TRUTH,
+    CHANGED,
+    CRASH,
+    OK,
+    REPLACED,
+    UNSENDABLE,
+)
 
 SECRET = "sk-very-secret"
 
@@ -184,3 +193,48 @@ def test_a_response_of_requests_has_its_request():
     how, exc = next(build(NoReply))
     assert type(exc.response) is requests.Response
     assert str(exc) == "GET: True"
+
+
+def test_what_the_pool_of_this_python_does():
+    """_check.py knows it by the version, as it may not load the pool. This looks at the pool itself."""
+    from concurrent.futures import Future
+    from concurrent.futures.process import _ExceptionWithTraceback
+
+    touched = []
+
+    class Probe(Exception):
+        def __setattr__(self, name, value):
+            touched.append(name)
+
+        def __bool__(self):
+            return False
+
+    _ExceptionWithTraceback(Probe(), None)
+    assert ("__traceback__" in touched) == _SETS_TRACEBACK
+    future = Future()
+    future.set_exception(Probe())
+    try:
+        future.result(0)
+    except Probe:
+        assert not _TESTS_TRUTH
+    else:
+        assert _TESTS_TRUTH
+
+
+def test_the_package_offers_only_what_it_says():
+    import pickleproof
+
+    assert pickleproof.check(ValueError("a")).ok and pickleproof.Result
+    assert {"Result", "check"} <= set(dir(pickleproof))
+    with pytest.raises(AttributeError):
+        pickleproof.nothing
+
+
+def test_loaded_while_a_test_has_patched_pickle():
+    code = (
+        "import pickle, pickleproof\nfrom unittest import mock\n"
+        "with mock.patch('pickle.loads', side_effect=RuntimeError):\n"
+        "    assert pickleproof.check(ValueError('a')).ok\n"
+        "assert pickleproof.check(ValueError('a')).ok"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)
