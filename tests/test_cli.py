@@ -372,6 +372,22 @@ def test_what_the_fields_of_a_value_hold_is_looked_at_too():
     }
 
 
+def test_an_enum_that_is_not_loaded_and_an_isinstance_settle_it():
+    result = _run.audit("settledpkg")
+    assert result["error"] is None
+    rows = {row["cls"].rpartition(".")[2]: row for row in result["classes"]}
+    assert {name: row["carries"] for name, row in rows.items() if row["carries"]} == {
+        "OfHandle": {"handle": "of type Handle"},
+        "IsOther": {"args": "an object, its .headers is used"},
+        "OfMixed": {"mixed": "of type Mixed"},
+        "IsReplaced": {"args": "an object, its .headers is used"},
+        "IsCaught": {"args": "an object, its .headers is used"},
+        "IsNamed": {"args": "an object, its .headers is used"},
+        "IsMore": {"args": "an object, its .headers is used"},
+    }
+    assert not {"OfKind", "IsText"} & {name for name, row in rows.items() if row["unsure"]}
+
+
 @pytest.mark.skipif(sys.version_info < (3, 14), reason="annotations are read at once")
 def test_an_annotation_that_is_not_imported_hides_nothing():
     result = _run.audit("latepkg")

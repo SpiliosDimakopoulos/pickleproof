@@ -15,6 +15,7 @@ import dataclasses
 import datetime
 import dis
 import enum
+import functools
 import inspect
 import io
 import itertools
@@ -135,14 +136,19 @@ def member(owner, name: str):
     return MISSING
 
 
+def _from(module, node) -> str:
+    """The full name of the module after `from`."""
+    package = getattr(module, "__package__", None) or ""
+    base = package.rsplit(".", node.level - 1)[0] if node.level else ""
+    return ".".join(filter(None, (base, node.module)))
+
+
 def imported(module, node) -> dict:
     """What an import statement of this module binds, as far as it is loaded."""
     found = {}
     for alias in node.names:
         if isinstance(node, ast.ImportFrom):
-            package = getattr(module, "__package__", None) or ""
-            base = package.rsplit(".", node.level - 1)[0] if node.level else ""
-            full = ".".join(filter(None, (base, node.module)))
+            full = _from(module, node)
             value = member(sys.modules.get(full), alias.name)
             if value is MISSING:
                 value = sys.modules.get(f"{full}.{alias.name}", MISSING)
@@ -151,6 +157,97 @@ def imported(module, node) -> dict:
             name = alias.name if alias.asname else alias.name.partition(".")[0]
             found[alias.asname or name] = sys.modules.get(name, MISSING)
     return found
+
+
+def _plain_by_source(full: str, name: str, depth: int = 0) -> bool:
+    """Whether `from full import name` gives an enum, or a class of texts or numbers, by the source
+    alone: the module is not loaded, for example because it needs a library that is not installed."""
+    if full in ("enum", "builtins"):
+        known = member(sys.modules[full], name)
+        return is_a(known, type) and issubclass(known, (enum.Enum, str, bytes, int, float))
+    path, package = _file_of(full)
+    if path is None or depth > 8:
+        return False
+    found = []  # one answer for each place that binds the name: all must say it
+    todo = list(_parsed(path))
+    while todo:
+        node = todo.pop()
+        if isinstance(node, (ast.If, ast.Try, ast.ExceptHandler)):
+            todo += ast.iter_child_nodes(node)
+        elif isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if (alias.asname or alias.name) == name:
+                    base = package.rsplit(".", node.level - 1)[0] if node.level else ""
+                    source = ".".join(filter(None, (base, node.module)))
+                    found.append(_plain_by_source(source, alias.name, depth + 1))
+        elif isinstance(node, ast.ClassDef) and node.name == name:
+            bases = [ast.unparse(base) for base in node.bases if ast.unparse(base) != name]
+            found.append(
+                any(
+                    _plain_by_source("enum", base[5:])
+                    if base.startswith("enum.")
+                    else _plain_by_source(full, base, depth + 1)
+                    for base in bases
+                )
+            )
+        elif name in _bound_in(node):
+            found.append(False)
+    return all(found) if found else _plain_by_source("builtins", name)
+
+
+def _bound_in(node) -> set:
+    """The names that a statement binds anywhere inside it."""
+    found = set()
+    for inner in ast.walk(node):
+        if isinstance(inner, ast.Name) and not isinstance(inner.ctx, ast.Load):
+            found.add(inner.id)
+        elif isinstance(inner, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            found.add(inner.name)
+        elif isinstance(inner, (ast.Import, ast.ImportFrom)):
+            found.update(alias.asname or alias.name.partition(".")[0] for alias in inner.names)
+        elif isinstance(inner, ast.ExceptHandler) or type(inner).__name__ in (
+            "MatchAs",
+            "MatchStar",
+        ):
+            found.add(inner.name)
+        elif type(inner).__name__ == "MatchMapping":
+            found.add(inner.rest)
+    return found
+
+
+def _file_of(full: str) -> tuple:
+    """(the .py file of a module, its package), found beside a parent that is loaded."""
+    parent, rest = full, []
+    while parent and not is_a(sys.modules.get(parent), types.ModuleType):
+        parent, _, last = parent.rpartition(".")
+        rest.insert(0, last)
+    loaded = vars(sys.modules[parent]) if parent else {}
+    if not rest:
+        path = str(loaded.get("__file__"))
+        return (path if path.endswith(".py") else None), str(loaded.get("__package__") or "")
+    try:
+        folders = [str(folder) for folder in loaded.get("__path__") or ()]
+    except Exception:
+        folders = []
+    for folder in folders:
+        path = os.path.join(folder, *rest)
+        if os.path.isfile(os.path.join(path, "__init__.py")):
+            return os.path.join(path, "__init__.py"), full
+        if os.path.isfile(path + ".py"):
+            return path + ".py", full.rpartition(".")[0]
+    return None, ""
+
+
+@functools.lru_cache(64)
+def _parsed(path: str) -> list:
+    """What stands in a file of the package, or nothing if it cannot be read."""
+    try:
+        if os.path.getsize(path) > 2_000_000:
+            return []
+        with tokenize.open(path) as file:
+            return ast.parse(file.read()).body
+    except (OSError, ValueError, SyntaxError, RecursionError, MemoryError):
+        return []
 
 
 def _for_typing(module) -> dict:
@@ -178,6 +275,10 @@ def _for_typing(module) -> dict:
                         (told if checker else found)[name] = value
                 elif trying and _not_there(node):
                     tried.add(name)
+                elif checker and value is MISSING and isinstance(node, ast.ImportFrom):
+                    names = {alias.asname or alias.name: alias.name for alias in node.names}
+                    if _plain_by_source(_from(module, node), names[name]):
+                        told[name] = enum.Enum  # stands for it: what counts is that it is plain
                 if checker:
                     typed.add(name)
         elif isinstance(node, (ast.If, ast.Try, ast.ExceptHandler)):
@@ -718,6 +819,9 @@ class Reader:
         self.classes = [n for n in around if isinstance(n, ast.ClassDef)]
 
     def judge(self, node, depth: int = 0) -> tuple:
+        settled = self._settled(node) if isinstance(node, ast.Name) else None
+        if settled is not None:
+            return settled
         found = self._judge(node, depth) if depth < 5 else (UNKNOWN, "")
         if found[0] == UNKNOWN and isinstance(node, (ast.Name, ast.Attribute)):
             read = self._used_as_object(node)
@@ -730,6 +834,45 @@ class Reader:
                     except Exception:
                         pass  # what cannot be read is not known to be plain
                 return OBJECT, f"an object, its .{read[0]} is used"
+        return found
+
+    def _settled(self, node):
+        """The verdict of an `if isinstance(name, ...)` around this use, or None if there is none
+        that says enough: only that it is an exception, or a plain value, is taken from it."""
+        found = None
+        for step in ast.walk(self.function) if self.function is not None else ():
+            if not isinstance(step, ast.If):
+                continue
+            if not any(inner is node for item in step.body for inner in ast.walk(item)):
+                continue
+            if any(node.id in _bound_in(part) for part in (step.test, *step.body)):
+                found = None  # it may be another value by now
+                continue
+            both = isinstance(step.test, ast.BoolOp) and isinstance(step.test.op, ast.And)
+            for test in step.test.values if both else [step.test]:
+                if not (isinstance(test, ast.Call) and len(test.args) == 2):
+                    continue
+                value, wanted = test.args
+                if self._builtin(test.func) is not isinstance:
+                    continue
+                if not isinstance(value, ast.Name) or value.id != node.id:
+                    continue
+                named = wanted.elts if isinstance(wanted, ast.Tuple) else [wanted]
+                classes = [self._builtin(n) for n in named]
+                if not classes or not all(is_a(c, type) for c in classes):
+                    continue
+                if all(issubclass(c, BaseException) for c in classes):
+                    found = UNKNOWN, AnException(classes)
+                elif all(issubclass(c, _BY_VALUE) for c in classes):
+                    found = PLAIN, ""
+        return found
+
+    def _builtin(self, node):
+        """What a name stands for, also if it is one of Python itself."""
+        found = self.resolve(node)
+        if found is MISSING and isinstance(node, ast.Name):
+            if node.id not in vars(self.module) and not self._local(node.id):
+                return vars(builtins).get(node.id, MISSING)
         return found
 
     def _meaning(self, node, depth: int = 0):

@@ -65,6 +65,8 @@
 - Where nothing else works, a made-up object has the parts that its class names, as text and numbers.
 - The pytest plugin loads nothing of its own while it is off, and never the module of the process pool
   before the tests. With eventlet, tests that start a pool could stand still.
+- "Depends on what it carries" knows an enum by the source of a module that could not be loaded, and an
+  exception or a plain value by the `isinstance` around the call.
 
 ## 0.1.0
 
