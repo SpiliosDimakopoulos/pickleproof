@@ -380,12 +380,22 @@ def test_an_enum_that_is_not_loaded_and_an_isinstance_settle_it():
         "OfHandle": {"handle": "of type Handle"},
         "IsOther": {"args": "an object, its .headers is used"},
         "OfMixed": {"mixed": "of type Mixed"},
+        "OfTried": {"tried": "of type Tried"},
+        "OfStarred": {"starred": "of type Starred"},
+        "OfAssigned": {"assigned": "of type Assigned"},
+        "OfWithStar": {"inside": "of type Inside"},
+        "OfFaked": {"faked": "of type Faked"},
+        "IsNarrow": {"args": "OfHandle, an exception that itself keeps an object"},
+        "IsLambda": {"args": "an object, its .headers is used"},
+        "IsSwapped": {"args": "an object, its .headers is used"},
         "IsReplaced": {"args": "an object, its .headers is used"},
         "IsCaught": {"args": "an object, its .headers is used"},
         "IsNamed": {"args": "an object, its .headers is used"},
         "IsMore": {"args": "an object, its .headers is used"},
     }
-    assert not {"OfKind", "IsText"} & {name for name, row in rows.items() if row["unsure"]}
+    assert not {"OfKind", "OfAliased", "IsText"} & {
+        name for name, row in rows.items() if row["unsure"]
+    }
 
 
 @pytest.mark.skipif(sys.version_info < (3, 14), reason="annotations are read at once")

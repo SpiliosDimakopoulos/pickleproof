@@ -3,7 +3,16 @@
 import a_library_that_nobody_has  # noqa: F401
 
 from ._told import Handle as Handle
-from .kinds import Color as Color, Kind as Kind, Size as Size
+from .fakes import Faked as Faked
+from .kinds import (
+    Aliased as Aliased,
+    Color as Color,
+    Kind as Kind,
+    Size as Size,
+    Starred as Starred,
+)
+from .inside import Inside as Inside
+from .stars import *  # noqa: F403
 
 Mixed = Handle
 

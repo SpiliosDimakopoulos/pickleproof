@@ -5,9 +5,19 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from settledpkg.types import Color, Handle, Kind, Mixed
+    from settledpkg.types import Aliased, Color, Faked, Handle, Inside, Kind, Mixed, Starred
 
     from .types import Size as Length
+
+    try:
+        from .types import Handle as Tried
+    except ImportError:
+        from .types import Kind as Tried
+
+    if __debug__:
+        from .types import Kind as Assigned
+    else:
+        Assigned = Tried
 
 
 class OfKind(Exception):
@@ -20,6 +30,42 @@ class OfHandle(Exception):
     def __init__(self, handle: Handle):
         super().__init__("no")
         self.handle = handle
+
+
+class OfAliased(Exception):
+    def __init__(self, aliased: Aliased):
+        super().__init__("no")
+        self.aliased = aliased
+
+
+class OfTried(Exception):
+    def __init__(self, tried: Tried):
+        super().__init__("no")
+        self.tried = tried
+
+
+class OfAssigned(Exception):
+    def __init__(self, assigned: Assigned):
+        super().__init__("no")
+        self.assigned = assigned
+
+
+class OfWithStar(Exception):
+    def __init__(self, inside: Inside):
+        super().__init__("no")
+        self.inside = inside
+
+
+class OfStarred(Exception):
+    def __init__(self, starred: Starred):
+        super().__init__("no")
+        self.starred = starred
+
+
+class OfFaked(Exception):
+    def __init__(self, faked: Faked):
+        super().__init__("no")
+        self.faked = faked
 
 
 class OfMixed(Exception):
@@ -57,6 +103,31 @@ class IsNamed(Exception):
 
 
 class IsMore(Exception):
+    pass
+
+
+class IsNarrow(Exception):
+    pass
+
+
+class Asked(type):
+    def __subclasscheck__(cls, other):
+        raise RuntimeError("asked")
+
+
+class OfAsked(Exception, metaclass=Asked):
+    pass
+
+
+class IsAsked(Exception):
+    pass
+
+
+class IsLambda(Exception):
+    pass
+
+
+class IsSwapped(Exception):
     pass
 
 
@@ -99,4 +170,35 @@ def named(http, connection):
 def more(http):
     if isinstance(http, (str, OfHandle)):
         raise IsMore(http)
+    return http.headers
+
+
+def narrow(run):
+    try:
+        run()
+    except OfHandle as error:
+        if isinstance(error, Exception):
+            raise IsNarrow(error)
+
+
+def asked(error: Exception):
+    if isinstance(error, OfAsked):
+        raise IsAsked(error)
+
+
+def late(http, connection):
+    if isinstance(http, str):
+        make = lambda http: IsLambda(http)  # noqa: E731
+        raise make(connection)
+    return http.headers
+
+
+def swapped(http, connection):
+    def swap():
+        nonlocal http
+        http = connection.request
+
+    if isinstance(http, str):
+        swap()
+        raise IsSwapped(http)
     return http.headers

@@ -1,3 +1,4 @@
+import enum as values
 import sys
 from enum import IntEnum
 
@@ -15,3 +16,11 @@ class Color(IntEnum):
 
 class Size(int):
     pass
+
+
+class Aliased(values.Enum):
+    ONE = 1
+
+
+class Starred(IntEnum):
+    ONE = 1
